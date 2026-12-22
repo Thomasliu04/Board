@@ -147,8 +147,8 @@ const View = (() => {
 
 
   /* ================= 看板与控制室 ================= */
-  const BW = 1440, BH = 417.6, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hud = mk(2880, 836), desk = mk(1536, 384); desk.dirty = true;
-  const aniso = R ? Math.min(8, R.capabilities.getMaxAnisotropy()) : 1, gl2 = R && R.capabilities.isWebGL2, live = c => { const t = new T.CanvasTexture(c); t.premultiplyAlpha = true; t.anisotropy = aniso; t.generateMipmaps = gl2; t.minFilter = gl2 ? T.LinearMipmapLinearFilter : T.LinearFilter; return t; }, hudT = live(hud), deskT = live(desk);
+  const BW = 1440, BH = 417.6, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hud = mk(2880, 836), desk = mk(1536, 384), lamp = mk(320, 200); desk.dirty = lamp.dirty = true;
+  const aniso = R ? Math.min(8, R.capabilities.getMaxAnisotropy()) : 1, gl2 = R && R.capabilities.isWebGL2, live = c => { const t = new T.CanvasTexture(c); t.premultiplyAlpha = true; t.anisotropy = aniso; t.generateMipmaps = gl2; t.minFilter = gl2 ? T.LinearMipmapLinearFilter : T.LinearFilter; return t; }, hudT = live(hud), deskT = live(desk), glowT = new T.CanvasTexture(lamp); glowT.generateMipmaps = false; glowT.minFilter = T.LinearFilter;
   const plates = {}, wantT = { scr: 'plate-scr.jpg', mon: 'plate-mon.jpg', cool: 'plate-cool.jpg', warm: 'plate-warm.jpg', mask: 'mask.png', planet: 'planet.webp' };
   let loaded = false;
   const ready = !R ? Promise.resolve() : Promise.all(Object.entries(wantT).map(([k, u]) => new Promise(r => { const t = new T.Texture(), i = new Image(); i.onload = () => { t.image = i; t.premultiplyAlpha = k === 'planet'; t.generateMipmaps = gl2 && k === 'planet'; t.minFilter = t.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter; if (k === 'planet') t.anisotropy = aniso; t.needsUpdate = true; plates[k] = t; r(); }; i.onerror = () => { plates[k] = t; r(); }; i.src = u; }))).then(() => { for (const k of ['scr', 'mon', 'cool', 'warm', 'mask']) roomP.uniforms[k].value = plates[k]; planetM.map = plates.planet; planetM.needsUpdate = true; planet.visible = !!plates.planet.image; loaded = true; });
@@ -167,7 +167,7 @@ const View = (() => {
   const pass = (fs, u, o) => new T.ShaderMaterial(Object.assign({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;' + fs }, o));
   const go = (m, t) => { quad.material = m; R.setRenderTarget(t); R.render(qs, qc); }, N = v => ({ value: v }), f1 = x => { const s = String(+x.toFixed(6)); return /\./.test(s) ? s : s + '.'; };
   const roomP = pass(`
-   uniform sampler2D scr,mon,cool,warm,mask,brd,hud,desk;uniform vec4 place;uniform vec2 vp;uniform vec4 L;uniform vec3 tint,bc,dkc;uniform float red,gain,t,fade;
+   uniform sampler2D scr,mon,cool,warm,mask,brd,hud,desk,sta;uniform vec4 place;uniform vec2 vp;uniform vec4 L;uniform vec3 tint,bc,dkc;uniform float red,gain,t,fade;
    vec3 dec(sampler2D s,vec2 p){vec3 y=pow(texture2D(s,p).rgb,vec3(2.2));y=max(y-.00001,0.);return y/max(1.-y,.02);}
    vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
    void main(){
@@ -177,6 +177,8 @@ const View = (() => {
     cc=mix(cc,vec3(dot(cc,vec3(.25,.5,.25)))*vec3(1.5,.13,.05),red)*tint;
     vec2 cell=floor(p*vec2(140.,90.));float fl=fract(sin(dot(cell,vec2(12.98,78.23))+floor(t*3.)*.37)*4375.5);
     vec3 c=cs*(L.x+bc*3.)+cm*L.y*(.82+.3*fl)+cc*(L.z+bc*.12)+cw*L.w;
+    // 被点亮的席位：小屏和灯带更亮，桌面也跟着受光
+    vec3 gs=texture2D(sta,p).rgb;c+=gs*(cm*8.+cc*5.+cw*3.+.035);
     vec4 m=texture2D(mask,p);c*=1.-.85*m.r;
     vec2 q=(p*2.-1.)*vec2(${f1(TX)},${f1(TY)});vec3 d=vec3(q.x,${f1(fy)}-q.y*${f1(fz)},${f1(fz)}+q.y*${f1(fy)});
     if(m.r>.004){
@@ -191,7 +193,7 @@ const View = (() => {
      vec4 s=texture2D(desk,vec2((i+h.x)/3.,h.y));c+=(lin(s.rgb)+.002)*dkc*m.g;
     }
     if(fade>0.)c*=smoothstep(0.,fade,p.y);
-    gl_FragColor=vec4(c,1.);}`, { scr: N(null), mon: N(null), cool: N(null), warm: N(null), mask: N(null), brd: N(null), hud: N(hudT), desk: N(deskT), place: N(new T.Vector4()), vp: N(new T.Vector2()), L: N(new T.Vector4()), tint: N(new T.Vector3(1, 1, 1)), bc: N(new T.Vector3()), dkc: N(new T.Vector3()), red: N(0), gain: N(2.7), t: N(0), fade: N(0) });
+    gl_FragColor=vec4(c,1.);}`, { scr: N(null), mon: N(null), cool: N(null), warm: N(null), mask: N(null), brd: N(null), hud: N(hudT), desk: N(deskT), sta: N(glowT), place: N(new T.Vector4()), vp: N(new T.Vector2()), L: N(new T.Vector4()), tint: N(new T.Vector3(1, 1, 1)), bc: N(new T.Vector3()), dkc: N(new T.Vector3()), red: N(0), gain: N(2.7), t: N(0), fade: N(0) });
   const brightP = pass('uniform sampler2D m;uniform vec2 d;void main(){vec3 c=vec3(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)c+=min(texture2D(m,u+vec2(float(i),float(j))*d).rgb,vec3(6.));c/=9.;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.7,2.2,l),1.);}', { m: N(null), d: N(new T.Vector2()) });
   const copyP = pass('uniform sampler2D m;uniform vec2 d;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++)c+=texture2D(m,u+vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*d).rgb;gl_FragColor=vec4(c*.25,1.);}', { m: N(null), d: N(new T.Vector2()) });
   const blurP = pass('uniform sampler2D m;uniform vec2 d;void main(){vec3 c=texture2D(m,u).rgb*.227;c+=(texture2D(m,u+d*1.385).rgb+texture2D(m,u-d*1.385).rgb)*.316;c+=(texture2D(m,u+d*3.23).rgb+texture2D(m,u-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}', { m: N(null), d: N(new T.Vector2()) });
@@ -227,7 +229,7 @@ const View = (() => {
     const f = finP.uniforms; f.m.value = main.texture; f.a.value = B[0][0].texture; f.b.value = B[1][0].texture; f.c.value = B[2][0].texture; f.t.value = time % 10; go(finP, null);
   }
   const api = {
-    BW, BH, hud, desk, ready, get K() { return K; }, get narrow() { return narrow; }, area: () => span.slice(),
+    BW, BH, hud, desk, glow: lamp, ready, get K() { return K; }, get narrow() { return narrow; }, area: () => span.slice(),
     rocks, wreck, guard, probe, flag, bolt, own, foe, V: T.Vector3, ok: !!R, calm,
     boom(p, c, s) { boom(p, c, s); burst.set(c); burstK = Math.min(2.2, burstK + s * .12); }, beam(a, b) { beam(a, b); burst.set(0xc8efff); burstK = 2.2; },
     kick: a => { if (!calm) shake = Math.min(1.4, shake + a); },
@@ -237,6 +239,8 @@ const View = (() => {
     planet(x, y, z, s) { PG.x = x * (narrow ? .3 : 1); PG.y = y; PG.z = z; PG.s = s * (narrow ? .72 : 1); },
     orbit(a, b) { G.oy += a; G.op = Math.min(1.1, Math.max(-.7, G.op + b)); }, zoom(k) { G.zoom = Math.min(1.7, Math.max(.45, G.zoom * k)); },
     light(k, n) { ex = k; if (n) EX.value = k; }, mood: m => { mood = m; }, grid: k => { grid = k; }, stage: n => { st = n; if (n === 0) { on.fill(0); push = 1.05; } },
+    // 屏幕像素与控制室底图坐标（0..1，左上原点）互换
+    room: (cx, cy) => [(cx - Pl.x) / Pl.w, (cy - Pl.y) / Pl.h], roomAt: (u, v) => [Pl.x + u * Pl.w, Pl.y + v * Pl.h],
     // 屏幕像素 → 看板坐标；不在看板上时夹到边缘
     board(cx, cy) { const h = cast((cx - Pl.x) / Pl.w, 1 - (cy - Pl.y) / Pl.h), on = h.u >= 0 && h.u <= 1 && h.v >= 0 && h.v <= 1, k = h.dk && !on ? DESK.findIndex(([a, b, c, d]) => h.dx >= a && h.dx <= b && h.dy >= c && h.dy <= d) : -1, q = DESK[k]; return { x: Math.min(1, Math.max(0, h.u)) * BW, y: (1 - Math.min(1, Math.max(0, h.v))) * BH, on, desk: k, dx: q ? (h.dx - q[0]) / (q[1] - q[0]) : 0, dy: q ? (q[3] - h.dy) / (q[3] - q[2]) : 0 }; },
     ground(x, y) { ray.setFromCamera({ x: x / BW * 2 - 1, y: 1 - y / BH * 2 }, cam); const o = ray.ray.intersectPlane(flat, new T.Vector3()); if (!o) return null; const l = Math.hypot(o.x, o.z); if (l > 72) { o.x *= 72 / l; o.z *= 72 / l; } return o; },
@@ -263,7 +267,7 @@ const View = (() => {
       if (!R || !main || !loaded) return; const U = roomP.uniforms, z = push * 1.004, sx = calm ? 0 : -mx * Q0.w * .0025 + rnd(-1, 1) * shake * W * .003, sy = calm ? 0 : -my * Q0.w * .0015 + rnd(-1, 1) * shake * W * .003, ax = W / 2, ay = Q0.y + Q0.h * .4;
       Pl.w = Q0.w * z; Pl.h = Q0.h * z; Pl.x = ax + (Q0.x - ax) * z + sx; Pl.y = ay + (Q0.y - ay) * z + (Q0.y > -1 && !narrow ? Math.min(0, sy) : sy);
       U.place.value.set(Pl.x, Pl.y, Pl.w, Pl.h); U.vp.value.set(W, H); U.L.value.set(now.L[0] * on[4], now.L[1] * on[2], now.L[2] * on[1] * spark1 * mix(1, pulse, now.red), now.L[3] * on[3]); U.tint.value.fromArray(now.tint); U.red.value = now.red; U.gain.value = 2.7 * on[4]; U.dkc.value.setScalar(2 * on[2]); U.bc.value.set(burst.r, burst.g, burst.b).multiplyScalar(burstK); U.t.value = calm ? 0 : time; U.fade.value = Pl.y + Pl.h < H - 1 ? .16 : 0;
-      hudT.needsUpdate = true; if (desk.dirty) { deskT.needsUpdate = true; desk.dirty = false; } R.setRenderTarget(brd); R.clear(); R.render(scene, cam); U.brd.value = brd.texture; go(roomP, main); post();
+      hudT.needsUpdate = true; if (desk.dirty) { deskT.needsUpdate = true; desk.dirty = false; } if (lamp.dirty) { glowT.needsUpdate = true; lamp.dirty = false; } R.setRenderTarget(brd); R.clear(); R.render(scene, cam); U.brd.value = brd.texture; go(roomP, main); post();
       // 跟不上时自动降低分辨率
       if (dt > .001 && !document.hidden) { slow += (dt - slow) * .04; if (++seen > 90 && slow > .03 && scale > .55) { scale *= .8; seen = 0; slow = .016; size(); } }
     }
