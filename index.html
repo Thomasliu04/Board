@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic control room before one giant curved wall and leads a short voyage: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, opens a hologram panel at each of six crew consoles, crosses an asteroid belt and faces a silent guardian. Before each battle round time freezes: draw routes for three drone wings and watch translucent ghosts rehearse the plan. Five endings and hidden truths change each run. A music room plays the original score. A sci-fi captain simulator.">
+<meta name="claude:search" content="A playable starship bridge in Chinese. A star map shows six planets, two of them playable. The player stands alone in a cinematic control room before one giant curved wall: on a dark rogue planet, drags scouts, hides from patrol lights and answers by gesture; on a longer voyage, picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, opens six crew console panels, crosses an asteroid belt and faces a silent guardian. Battles start with a frozen, rehearsed plan. Five endings and hidden truths change each run. A music room plays the original score..">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -87,6 +87,7 @@ main>div{position:absolute;z-index:2}
 #end dt{font-size:15px;color:var(--dim)}#end dd{margin:0;font-size:34px;font-weight:600;line-height:1.15;color:var(--gold)}
 #end ul{display:flex;flex-wrap:wrap;gap:6px 24px;list-style:none;margin:0 0 20px;padding:0;color:#8299a6}#end li.on{color:#fff}#end li.on::before{content:"";display:inline-block;width:8px;height:8px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 0}
 #end ol{margin:0 0 20px;padding:0 0 0 1.4em;font-size:17px}#end ol li{margin:0 0 5px}#end ol span{color:var(--gold);margin-left:.8em}
+#end dd.s{font-size:19px;line-height:1.4}#end .gain{display:flex;gap:16px;align-items:center;margin:0 0 14px;padding:10px 16px;background:#ffba6017;border-left:3px solid var(--gold)}#end .gain svg{width:64px;flex:none}#end .gain p{margin:0}#end .gain b{display:block;color:var(--gold)}
 #end button{min-height:52px;padding:0 34px;font-size:19px;font-weight:600;color:#02101a;background:var(--ice)}#end button:hover{background:#fff}
 
 #title .alt,#end .alt{margin-left:12px;color:var(--ink);background:#04121ed1;border:1px solid var(--edge)}#title .alt:hover,#end .alt:hover{background:#12405ae6}
@@ -146,6 +147,10 @@ main>div{position:absolute;z-index:2}
 <script src="view.js"></script>
 <script src="encounters.js"></script>
 <script src="voyage.js"></script>
+<script src="glyphs.js"></script>
+<script src="worlds.js"></script>
+<script src="atlas.js"></script>
+<script src="shuo.js"></script>
 <script src="stations.js"></script>
 <script src="consoles.js"></script>
 <script src="musicroom.js"></script>

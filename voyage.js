@@ -37,6 +37,7 @@ window.makeVoyage = kit => {
     if (r.length > 1) L.push({ t: '看另一条路', h: r.filter(k => k !== pick).map(k => info(k).n).join('、'), st: 'xo', f: () => choose(r[(r.indexOf(pick) + 1) % r.length]) });
     if (!s.scouted && s.node !== 'start') L.push({ t: '派侦察组前出', h: '花 40 架无人机，看清信号源', st: 'tactical', f: () => pend = { scout: 1 } });
     if (s.hull < 80) L.push({ t: '停下来维修', h: '花 1 天，舰体恢复 25%', st: 'engine', f: () => pend = { fix: 1 } });
+    if (s.tech.includes('dark') && !s.darkAt) L.push({ t: s.dark ? '重新开灯' : '熄灯启程', h: s.dark ? '下一段已经熄灯' : '下一段不会遇袭；到站少 1 份分析时间', st: 'engine', f: () => { s.dark = !s.dark; Snd.tick(); line('老葛', s.dark ? '灯都关了。这一段没人看得见我们，我们也看不清别人。' : '灯开了。这样走路踏实。'); menu(); } });
     setOrders(L);
   }
   async function map() {
@@ -48,7 +49,7 @@ window.makeVoyage = kit => {
       if (p.scout) { s.scouted = true; s.dr = Math.max(0, s.dr - 40); s.path.push('派侦察组前出'); await say('伊莎', '侦察组传回来了。信号源旁边有个静默目标，体积不小，没有识别码。碎石的位置也看得更远了。'); line('凯德', '埋伏。去的时候最好有准备。'); continue; }
       if (p.fix) { s.days--; s.hull = Math.min(100, s.hull + 25); s.path.push('停船维修'); s.log.push({ t: '停船维修一天' }); line('老葛', '补好了，能撑一阵。外面的漆就别挑了。'); continue; }
       const k = p.go, c = cost(s.node, k), t0 = kit.T, dur = View.calm ? .6 : 1.4 + c * .5, d0 = s.days, fast = s.spd === 'fast'; s.path.push(`前往${info(k).n}`); goal('航行中'); line('洛川', c ? `航向已设定，${c} 天后到。` : '航向已设定，今天就到。');
-      ship = { a: s.node, b: k, k: 0 }; await until(() => { ship.k = Math.min(1, (kit.T - t0) / dur); s.days = d0 - Math.round(c * ship.k); return ship.k >= 1; }); ship = null; s.days = d0 - c; s.node = k; s.seen.push(k); { const h = R.heal(c); s.hull = Math.max(5, Math.min(100, s.hull + h.hull) - (fast ? R.burn : 0)); s.dr = Math.min(1200, s.dr + h.dr); }
+      ship = { a: s.node, b: k, k: 0 }; await until(() => { ship.k = Math.min(1, (kit.T - t0) / dur); s.days = d0 - Math.round(c * ship.k); return ship.k >= 1; }); ship = null; s.days = d0 - c; s.node = k; s.seen.push(k); if (s.dark) { s.dark = false; s.darkAt = k; } { const h = R.heal(c); s.hull = Math.max(5, Math.min(100, s.hull + h.hull) - (fast ? R.burn : 0)); s.dr = Math.min(1200, s.dr + h.dr); }
       if (NODE[k].enc) { s.enc = NODE[k].enc; s.an = null; return kit.G.enc(); }
       s.pods = pods(s.days); if (s.flags.chart) s.scouted = s.scouted || 'chart'; kit.fleet(true); if (k === 'belt') { s.route = 'belt'; return kit.G.belt(); }
       s.route = 'detour'; s.scene = 'detour'; s.cruise = true; kit.shot('cruise'); goal('绕行中'); line('洛川', s.flags.lane ? '走外侧航道，一路都是空的。' : '走外缘。这段路有点长。'); await wait(4); await say('伊莎', s.pods < 23 ? `抵达。冷冻舱已经断了 ${23 - s.pods} 座。` : '抵达。信号还在。'); return kit.G.guard();
@@ -57,7 +58,7 @@ window.makeVoyage = kit => {
 
   /* ---------- 分析 ---------- */
   const TOOL = { signal: ['信号解析', '听清对方在说什么'], grav: ['重力剖面', '找看不见的东西'], track: ['航迹回放', '倒看过去十天'] }, KEYS = Object.keys(TOOL);
-  const budget = () => Math.min(3, { open: 3, guard: 2, strike: 1 }[S().pos] + R.look()), spent = () => (S().an?.used.length || 0) - (S().an?.free || 0), left = () => Math.max(0, budget() - spent());
+  const budget = () => Math.max(0, Math.min(3, { open: 3, guard: 2, strike: 1 }[S().pos] + R.look()) - (S().darkAt === S().node ? 1 : 0)), spent = () => (S().an?.used.length || 0) - (S().an?.free || 0), left = () => Math.max(0, budget() - spent());
   let tool = null, hold = 0;
   const D = () => Enc[S().enc], truth = () => S().truth[S().enc];
   const near = () => { const g = tool.aim; return 100 * Math.exp(-(Math.abs(tool.me.m - g.m) * 3.4 + Math.abs(tool.me.c - g.c) * 3.4 * Math.min(1, g.m * 3))); };
@@ -80,7 +81,8 @@ window.makeVoyage = kit => {
       await until(() => act || left() < 1); setOrders([]); if (act === 'probe') { await free(); continue; } if (!act || act === 'go') break; await run(act);
     }
     goal('下令'); s.an.ready = true; line('沈砚', s.an.used.length ? '能查的就这些。请下令。' : '什么都没查。您确定吗，舰长？');
-    const i = await ask(d.orders), o = d.orders[i], r = o.out[truth()]; await wait(.5);
+    const i = await ask(d.orders), o = d.orders[i], safe = s.darkAt === s.node; let r = o.out[truth()]; await wait(.5);
+    if (r.dmg && safe) r = { ...r, dmg: 0, say: [['凯德', '有船埋伏在这里。它们从旁边开过去了，没看见我们。灯是关着的。']], log: '熄灯经过一处埋伏，没有被发现' };
     if (r.dmg) { const n = Math.round(r.dmg * { open: 1.35, guard: .6, strike: .85 }[s.pos] * (1.2 - .1 * s.pw.shield) * R.ambush() + s.an.exp * 4); kit.posture('strike', true); Snd.alarm(); s.shield = 0; kit.hurt(n, true); kit.lose(n * 3); goal('遭到伏击'); }
     for (const l of r.say) await say(...l); if (s.hull <= 0) { s.log.push({ e: s.enc, t: r.log }); return kit.end('lost'); }
     if (r.dmg) await say('老葛', `舰体还剩 ${Math.round(s.hull)}%。${s.an.exp ? '刚才全队展开着，挨得更重。' : '还好队形收得紧。'}`);

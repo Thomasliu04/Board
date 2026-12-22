@@ -3,8 +3,8 @@ const $ = i => document.getElementById(i), root = document.documentElement, clam
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap'; document.head.append(l); }
 
 /* ---------- 状态 ---------- */
-const fresh = () => ({ scene: 'start', mode: 'idle', pos: 'open', hull: 100, shield: 100, charge: 0, dr: 1200, key: 0, scouted: false, pods: 23, route: '', trip: 0, sus: 45, foe: 100, prog: 0, hits: 0, path: [], fought: false, tuning: false, pw: { shield: 2, gun: 2, eng: 2 }, ...V?.fresh(), ...St?.fresh() });
-let V = null, C = null, St = null, P = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
+const fresh = () => ({ scene: 'start', mode: 'idle', pos: 'open', hull: 100, shield: 100, charge: 0, dr: 1200, key: 0, scouted: false, pods: 23, route: '', trip: 0, sus: 45, foe: 100, prog: 0, hits: 0, path: [], fought: false, tuning: false, pw: { shield: 2, gun: 2, eng: 2 }, ...V?.fresh(), ...St?.fresh(), tech: [] });
+let V = null, A = null, C = null, St = null, P = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
 const RX = 15, RY = 7.5, SHIP = 38, CORE = { x: 0, y: 4, z: -36 };   // 编队可横移的范围；对峙时舰与守卫的位置
 const WN = ['苍鹭', '游隼', '夜鸦'], WK = ['Q', 'W', 'E'];
 let W = [], E = [], sel = 0;
@@ -40,9 +40,9 @@ const Snd = (() => {
 /* ---------- 配乐：按剧情换曲，按阵形叠层。每首三层同步循环，文件前后各多录 0.25 秒，循环点落在里面 ---------- */
 const Music = (() => {
   const SEC = { resonance: 64, countersign: 58.1818, silent: 57.6, wangshu: 53.3333 }, PRE = .25, LEVEL = 1.7;
-  const BY = { start: 'resonance', contact: 'resonance', route: 'resonance', detour: 'resonance', belt: 'resonance', map: 'resonance', enc: 'silent', signal: 'countersign', guard: 'silent', fight: 'wangshu', peace: 'countersign' };
+  const BY = { start: 'resonance', contact: 'resonance', route: 'resonance', detour: 'resonance', belt: 'resonance', map: 'resonance', enc: 'silent', chart: 'resonance', visit: 'silent', signal: 'countersign', guard: 'silent', fight: 'wangshu', peace: 'countersign' };
   const FIN = { keeper: 'countersign', win: 'countersign', leave: 'silent', lost: 'silent', pass: 'resonance' };
-  const NEXT = { start: 'countersign', contact: 'countersign', signal: 'resonance', map: 'silent', enc: 'resonance', route: 'silent', detour: 'silent', belt: 'silent', guard: 'wangshu', fight: 'countersign' };
+  const NEXT = { start: 'countersign', contact: 'countersign', signal: 'resonance', map: 'silent', chart: 'silent', visit: 'countersign', enc: 'resonance', route: 'silent', detour: 'silent', belt: 'silent', guard: 'wangshu', fight: 'countersign' };
   const MIX = { open: [1, 0, 0], guard: [.85, 1, 0], strike: [.55, .8, 1] };
   const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1, room = null, keep = null, again = false, mem = {};   // room：音乐室点的曲子；keep：进音乐室前航程里放到哪
   // 压缩文件留在内存里，解码后的声音只保留当前和下一首，手机上不至于撑爆内存
@@ -103,6 +103,7 @@ function posture(p, quiet) {
   S.pos = p; root.dataset.pos = p; document.querySelectorAll('#pos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
   View.light({ open: 1, guard: .78, strike: .62 }[p]); View.mood(p); View.own.tint({ open: 0x9be0ff, guard: 0x7fd0f8, strike: 0x9adcff }[p]);
   if (S.mode === 'plan') still(); if (quiet) return; if (p === 'strike') Snd.alarm(); else if (p === 'guard') Snd.beep(440, .3, .1, 'triangle'); else Snd.on();
+  if (A.on()) return A.posture(p);
   if (S.scene === 'enc') { if (!S.tuning && !V.tool) line('沈砚', { open: '展开。能多查一样，不过遇袭时会伤得更重。', guard: '收拢。遇袭时最安全，来得及查两样。', strike: '突击阵形。随时能打，但只来得及查一样。' }[p]); return; }
   if (S.mode === 'idle' && !S.tuning) line('沈砚', { open: '全队展开，亮灯。', guard: '收拢，护住望舒号。', strike: '突击阵形。灯光压暗，武器解锁。' }[p]);
 }
@@ -151,10 +152,10 @@ function drawSide() {
   stroke(g, [[22, y0], [m - gw - 16, y0], [m - gw, y1 + 18 * K], [m + gw, y1 + 18 * K], [m + gw + 16, y0], [BW - 22, y0]], C, .7, .9);
   label(g, '望舒号　主战术看板', 27, y0 - 7, 16 * K, WHT, .98, 'left', 600); if (goalT) { g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(2,8,16,.82)'; g.beginPath(); g.moveTo(m - gw, 0); g.lineTo(m + gw, 0); g.lineTo(m + gw - 12, y1 + 18 * K); g.lineTo(m - gw + 12, y1 + 18 * K); g.fill(); } if (goalT) label(g, goalT, m, y1 + 11.5 * K, gs, GOLD, 1, 'center', 600);
   { const s = 55601 + Math.floor(T), z = v => String(v).padStart(2, '0'); label(g, `星历 2391.12.22　${z(Math.floor(s / 3600) % 24)}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`, BW - 27, y0 - 7, 14 * K, WHT, .92, 'right'); }
-  // 剧情时间轴
-  const ty = BH - 34, L = 24, R = BW - 24, w = R - L, now = L + w * story; stroke(g, [[L, ty], [R, ty]], ICE, .55, .9); g.strokeStyle = al(ICE, .5); g.lineWidth = .7; g.beginPath(); for (let i = 0; i <= 232; i++) { const X = L + w * i / 232; g.moveTo(X, ty); g.lineTo(X, ty + (i % 10 ? 3.5 : 8)); } g.stroke();
+  // 剧情时间轴。星域图和到访时不用
+  const ty = BH - 34; if (!A.on()) { const L = 24, R = BW - 24, w = R - L, now = L + w * story; stroke(g, [[L, ty], [R, ty]], ICE, .55, .9); g.strokeStyle = al(ICE, .5); g.lineWidth = .7; g.beginPath(); for (let i = 0; i <= 232; i++) { const X = L + w * i / 232; g.moveTo(X, ty); g.lineTo(X, ty + (i % 10 ? 3.5 : 8)); } g.stroke();
   g.fillStyle = al(ICE, .16); g.fillRect(L, ty - 9, now - L, 9); { const q = g.createLinearGradient(now, 0, now + w * .12, 0); q.addColorStop(0, al(GOLD, .4)); q.addColorStop(1, al(GOLD, 0)); g.fillStyle = q; g.fillRect(now, ty - 9, w * .12, 9); }
-  for (const [k, n] of NODES) { const X = L + w * k, past = story >= k - .005; gleam(g, X, ty, 9, past ? ICE : GOLD, 1); label(g, n, X, ty + 10 + 12 * K, 12.5 * K, past ? WHT : GOLD, past ? .9 : .75, 'center'); } stroke(g, [[now, ty - 16], [now, ty + 10]], GOLD, 1, 1.4);
+  for (const [k, n] of NODES) { const X = L + w * k, past = story >= k - .005; gleam(g, X, ty, 9, past ? ICE : GOLD, 1); label(g, n, X, ty + 10 + 12 * K, 12.5 * K, past ? WHT : GOLD, past ? .9 : .75, 'center'); } stroke(g, [[now, ty - 16], [now, ty + 10]], GOLD, 1, 1.4); }
   // 左栏
   const head = (s, x, y, W, c = ICE, v = '') => { label(g, s, x, y, 15 * K, WHT, .98, 'left', 600); if (v) label(g, v, x + W, y, 15 * K, c, .95, 'right', 600); stroke(g, [[x, y + 6], [x + W, y + 6]], c, .5, .6); stroke(g, [[x, y + 6], [x + 24, y + 6]], c, 1, 1.8); };
   const lx = 27, lw = x0 - 62, top = y0 + 12 + 14 * K, row = 19 * K; if (V.on()) return V.side(g, x0, x1, top, ty); head('舰队状态', lx, top, lw);
@@ -174,7 +175,7 @@ function drawSide() {
 /* ---------- 看板上的战场标注：每帧重画 ---------- */
 let ptr = null;
 function drawHud() {
-  const g = View.hud.getContext('2d'), w = BW, h = BH, K = View.K, small = View.narrow, [x0, x1] = View.area(), s = 15 * K; g.setTransform(View.HS, 0, 0, View.HS, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); if (!started) return;
+  const g = View.hud.getContext('2d'), w = BW, h = BH, K = View.K, small = View.narrow, [x0, x1] = View.area(), s = 15 * K; g.setTransform(View.HS, 0, 0, View.HS, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); if (!started) return; if (A.on()) A.back(g);
   const txt = (t, x, y, c = ICE, z = s, wt = 500) => { g.font = font(z, wt); const X = clamp(x, x0 + 8, Math.max(x0 + 8, x1 - g.measureText(t).width - 8)), Y = clamp(y, 22 + 26 * K, h - 46); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(2,8,14,.72)'; g.lineWidth = 3.4; g.lineJoin = 'round'; g.strokeText(t, X, Y); g.fillStyle = al(c, 1); g.fillText(t, X, Y); g.globalCompositeOperation = 'lighter'; };
   const arc = (x, y, r, a, b, c, lw = 1, o = 1) => { g.strokeStyle = al(c, o); g.lineWidth = lw; g.beginPath(); g.arc(x, y, Math.max(1, r), a, b); g.stroke(); };
   const lead = (p, dx, dy, t, sub, c = ICE, big = 1) => { let x = p.x + dx, y = p.y + dy, l = dx < 0 ? -1 : 1; const z = s * big; g.font = font(z, 600); let tw = g.measureText(t).width; if (sub) { g.font = font(s * .88); tw = Math.max(tw, g.measureText(sub).width); } if (l > 0 && x + tw > x1 - 8) x = x1 - 8 - tw; if (l < 0 && x - tw < x0 + 8) x = x0 + 8 + tw; y = clamp(y, 30 + 40 * K, h - 50 - (sub ? s : 0)); stroke(g, [[p.x + dx * .25, p.y + (y - p.y) * .25], [x, y], [x + l * tw, y]], c, .85, .9); const X = l < 0 ? x - tw : x; txt(t, X, y - 5, c, z, 600); if (sub) txt(sub, X, y + s, c, s * .88); };
@@ -319,8 +320,9 @@ const save = n => { S.scene = n; const c = JSON.parse(JSON.stringify(S)); c.mode
 async function tune(quit) { if (!S.sigSet) { newSig(); S.sigSet = 1; } S.tuning = true; held = 0; await until(() => held > .9 || quit()); const m = match(), ok = held > .9; S.tuning = false; return ok ? 100 : m; }
 const arena = () => { View.wreck.visible = View.guard.visible = true; View.wreck.position.set(-36, 0, -66); View.foe.show(true); View.grid(1); S.cruise = false; S.trip = 1; };
 const G = {
+  chart: () => A.chart(), visit: () => A.visit(),
   async start() {
-    save('start'); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面六个席位，点开就能直接指挥。哪个亮了，就是那边在等您的命令。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); S.scene = 'contact';
+    if (!S.begun) { S.begun = 1; S.tech = A.data.kit.slice(); if (A.state('shuo') === 'lit') S.days = V.DAYS + 1; } save('start'); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面六个席位，点开就能直接指挥。哪个亮了，就是那边在等您的命令。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); if (S.days > V.DAYS) await say('洛川', '朔的灯照着来路，我们省下了一天。'); S.scene = 'contact';
     Snd.key(); await say('伊莎', '很远的地方有个重复信号。不是自然产生的，它在喊话，而且每天都在变弱。'); goal('决定如何处理未知信号');
     const go = [{ t: '先解析信号', h: '花 1 天，弄清对方是谁', v: 0, st: 'signal' }, { t: '直接出发', h: '省时间，但一无所知', v: 1, st: 'nav' }], c = await ask([...go, { t: '上报，继续巡航', h: '按章办事', v: 2, st: 'xo' }]);
     if (c === 0) return G.signal(); if (c === 1) { await say('沈砚', '明白。希望您的直觉是对的。'); V.begin(); return G.map(); }
@@ -343,8 +345,9 @@ const G = {
     save('guard'); arena(); View.guard.visible = false; View.foe.show(false); goal('接近拾光号'); shot('stand'); View.home(); await say('伊莎', '看到拾光号了。舰首断开，生活舱还亮着灯。');
     gz = -130; S.sus = S.scouted === true ? 45 : 55; S.mode = 'idle'; field(); View.guard.visible = true; View.foe.show(true); View.foe.snap(); if (S.pos === 'open') posture('guard', true); Snd.beep(70, 1.6, .3, 'sine', 45);
     await say('凯德', S.scouted === true ? '静默目标动了，一千二百架护卫机，挡在我们和残骸之间！' : '残骸后面出来一群！一千二百架，没有识别码！'); await say('凯德', '建议切突击阵形，先发制人。'); await say('伊莎', '等等。它没有开火，只是在看我们。'); if (S.flags.qinghe) { S.sus -= 12; await say('沈砚', '“青禾”的轮机员想说句话：他父亲就在拾光号上，说船上那台机器只怕一件事，就是黑。把灯打开。'); } if (S.flags.letter) { S.sus -= 8; await say('伊莎', '我把那封没寄到的信放给它听了。它的炮口，好像低了一点。'); }
+    if (S.darkAt === S.node) { S.sus += 10; await say('伊莎', '我们是熄着灯来的。它不喜欢看不清的东西。'); }
     S.mode = 'stand'; nag = 5; goal('它在读你的阵形'); let act = '', tuned = false;
-    const menu = () => setOrders([S.key === 2 ? { t: '发送口令', h: '用信号里的三个音应答', st: 'signal', f: () => act = 'key' } : tuned ? { t: '正在解析', h: '在看板上拖动，对齐两层波', st: 'signal', f() { }, live: () => ({ off: true, pct: match() }) } : { t: '当场重解信号', h: '它似乎在等一句应答', st: 'signal', f: async () => { tuned = true; menu(); const m = await tune(() => S.mode !== 'stand'); if (S.mode !== 'stand') return; if (m === 100) { S.key = 2; Snd.key(); line('伊莎', '分离出来了！三个音的口令，随时可以发送。'); menu(); } } }, { t: '全队展开，亮灯', h: '让它看清楚我们是谁', st: 'xo', f: () => { S.path.push('全队展开'); posture('open'); line('沈砚', '全队展开，舷灯全亮。'); nag = 6; }, live: () => ({ off: S.pos === 'open' }) }, { t: '抢先开火', h: '不给它机会', st: 'tactical', f: () => act = 'fire' }]);
+    const menu = () => setOrders([S.key === 2 ? { t: '发送口令', h: '用信号里的三个音应答', st: 'signal', f: () => act = 'key' } : tuned ? { t: '正在解析', h: '在看板上拖动，对齐两层波', st: 'signal', f() { }, live: () => ({ off: true, pct: match() }) } : { t: '当场重解信号', h: '它似乎在等一句应答', st: 'signal', f: async () => { tuned = true; menu(); const m = await tune(() => S.mode !== 'stand'); if (S.mode !== 'stand') return; if (m === 100) { S.key = 2; Snd.key(); line('伊莎', '分离出来了！三个音的口令，随时可以发送。'); menu(); } } }, { t: '全队展开，亮灯', h: '让它看清楚我们是谁', st: 'xo', f: () => { S.path.push('全队展开'); posture('open'); line('沈砚', '全队展开，舷灯全亮。'); nag = 6; }, live: () => ({ off: S.pos === 'open' }) }, ...(S.tech.includes('name') && !S.named ? [{ t: `借用“${S.flags.qinghe ? '青禾' : '拾光号'}”的名字`, h: '只能用一次；被识破，它会更警惕', st: 'signal', f: () => { S.named = 1; S.path.push('借名'); nag = 8; if (S.flags.qinghe) { S.sus = Math.max(1, S.sus - 40); Snd.ok(); line('伊莎', '它认得“青禾”。它的船员名册里，有“青禾”轮机员的父亲。炮口低下去了。'); } else { S.sus = Math.min(99, S.sus + 25); Snd.alarm(); line('伊莎', '它守的就是拾光号。它知道我们在说谎。'); } menu(); } }] : []), { t: '抢先开火', h: '不给它机会', st: 'tactical', f: () => act = 'fire' }]);
     menu(); await until(() => act || S.sus <= 0 || S.sus >= 100); setOrders([]);
     if (act === 'key') { S.path.push('发送口令'); S.mode = 'idle'; Snd.key(); await say('沈砚', '口令已发送。'); return G.peace(); } if (S.sus <= 0 && !act) { S.mode = 'idle'; return G.peace(); }
     if (act === 'fire') { S.path.push('抢先开火'); S.foe = 85; Snd.fire(); View.beam(V3(0, 0, SHIP - 4), V3(CORE.x, CORE.y, CORE.z)); View.boom(V3(CORE.x, CORE.y, CORE.z), 0xff9a6a, 12); } return G.fight(act === 'fire');
@@ -376,6 +379,7 @@ const G = {
 };
 const ENDS = { keeper: '守灯人', win: '沉默的胜利', leave: '未解的问题', lost: '第二个信号', pass: '按章办事' };
 function end(id) {
+  A.record('ji', { state: id === 'keeper' && S.fate === 2 ? 'lit' : 'been', note: { keeper: ['带着守卫回了家', '让守卫安静地关了机', '守卫留下，当了一座灯塔'][S.fate || 0], win: '击毁了守卫，救回船员', leave: '撤离，没有弄清它在等什么', lost: '望舒号在这里失去了动力', pass: '收到求救信号，没有去' }[id] });
   S.done = true; S.fin = id; S.mode = 'idle'; S.tuning = false; setOrders([]); goal(''); $('log').replaceChildren(); $('wings').hidden = true; const run = waits; let got = []; try { got = JSON.parse(localStorage.getItem('wangshu-ends') || '[]'); if (!got.includes(id)) got.push(id); localStorage.setItem('wangshu-ends', JSON.stringify(got)); } catch (e) { got = [id]; }
   const txt = {
     keeper: [`我们把拾光号的 ${S.pods} 名船员接上了船。其中一位醒来后，第一句话问的是那台维护机。`, ['它现在站在我们的机库里，每隔一小时去看一眼冷冻舱。没有人叫它这么做。', '它关机前把舷灯调到最亮。我让全舰熄灯一分钟。', '离开时，碎石带里亮着一盏灯。此后经过这里的船，都会在航图上看到它。'][S.fate || 0]],
@@ -386,16 +390,25 @@ function end(id) {
   window.claude?.hot?.snapshot(() => ({}));
   setTimeout(() => {
     if (run !== waits) return; const saved = { keeper: S.pods, win: S.pods }[id] || 0;
-    $('end').innerHTML = `<div><p class="q">舰长日志　望舒号</p><h2>${ENDS[id]}</h2>${txt.map(t => `<p>${t}</p>`).join('')}<dl><div><dt>一路救起</dt><dd>${saved + S.saved} 人</dd></div><div><dt>返航无人机</dt><dd>${S.dr}</dd></div><div><dt>舰体</dt><dd>${Math.round(S.hull)}%</dd></div><div><dt>拾光号</dt><dd>${saved} / 23</dd></div></dl>${log.length ? `<ol>${log.map(l => `<li>${esc(l.t)}${l.truth ? `<span>${esc(l.truth)}</span>` : ''}</li>`).join('')}</ol>` : ''}<ul>${Object.entries(ENDS).map(([k, n]) => `<li class="${got.includes(k) ? 'on' : ''}">${got.includes(k) ? n : '未发现'}</li>`).join('')}</ul><p class="q">${got.length < 5 ? '再次出发时，途中的真相会变，结局也不止这一种。' : '五篇日志，你都写过了。'}</p><button id="again">再次进入</button><button id="listen1" class="alt">去音乐室</button></div>`;
-    $('end').hidden = false; $('again').onclick = () => { reset(); G.start(); }; $('listen1').onclick = listen; $('again').focus({ preventScroll: true });
+    $('end').innerHTML = `<div><p class="q">舰长日志　望舒号</p><h2>${ENDS[id]}</h2>${txt.map(t => `<p>${t}</p>`).join('')}<dl><div><dt>一路救起</dt><dd>${saved + S.saved} 人</dd></div><div><dt>返航无人机</dt><dd>${S.dr}</dd></div><div><dt>舰体</dt><dd>${Math.round(S.hull)}%</dd></div><div><dt>拾光号</dt><dd>${saved} / 23</dd></div></dl>${log.length ? `<ol>${log.map(l => `<li>${esc(l.t)}${l.truth ? `<span>${esc(l.truth)}</span>` : ''}</li>`).join('')}</ol>` : ''}<ul>${Object.entries(ENDS).map(([k, n]) => `<li class="${got.includes(k) ? 'on' : ''}">${got.includes(k) ? n : '未发现'}</li>`).join('')}</ul><p class="q">${got.length < 5 ? '再次出发时，途中的真相会变，结局也不止这一种。' : '五篇日志，你都写过了。'}</p><button id="again">再次进入</button><button id="chart1" class="alt">星域图</button><button id="listen1" class="alt">去音乐室</button></div>`;
+    $('end').hidden = false; $('again').onclick = () => { reset(); S.at = 'ji'; G.start(); }; $('chart1').onclick = toChart; $('listen1').onclick = listen; $('again').focus({ preventScroll: true });
   }, 1400);
 }
-function reset() { story = 0; waits = []; V.reset(); St.reset(); P.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
+// 到访结束时的日志，内容由星球模块给出
+function finish(html) {
+  S.done = true; S.mode = 'idle'; setOrders([]); goal(''); $('log').replaceChildren(); window.claude?.hot?.snapshot(() => ({})); const run = waits, at = S.at;
+  setTimeout(() => { if (run !== waits) return; $('end').innerHTML = `<div>${html}<button id="chart1">回到星域图</button><button id="again" class="alt">再来一次</button></div>`; $('end').hidden = false; $('chart1').onclick = toChart; $('again').onclick = () => { reset(); S.at = at; G.visit(); }; $('chart1').focus({ preventScroll: true }); }, 900);
+}
+const toChart = () => { const at = S.at; reset(); if (at) S.at = at === 'shuo' && A.state('lian') !== 'dark' ? 'lian' : at; G.chart(); };
+function reset() { story = 0; waits = []; V.reset(); A.reset(); St.reset(); P.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
 const fleet = v => { View.own.show(v); View.flag.visible = v; if (!v) View.home(); };
 P = makePlanner({ get S() { return S; }, get T() { return T; }, get W() { return W; }, get E() { return E; }, get launch() { return launch; }, get paused() { return paused; }, real, battle, recover, shoot, far, goals, pace, fire, aim: p => { aim = { ...p }; }, WN, ICE, GOLD, HOT, WHT, al, font, label, stroke, gleam, bracket, clamp, Snd });
 St = makeStations({ get plan() { return P; }, get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, get ST() { return C.ST; }, get wings() { return W; }, get foes() { return E; }, get pos() { return [sx, sy]; }, get paused() { return paused; }, WHO, ICE, GOLD, HOT, WHT, al, label, stroke, gleam, Snd, line, clamp, give, power: i => C.power(i), refresh: () => V.refresh(), probe: () => V.probe(), canProbe: () => V.canProbe(), sense: () => V.sense(), jam, wingsGo });
 R = St.rate;
 V = makeVoyage({ rate: R, get orders() { return orders; }, get S() { return S; }, get T() { return T; }, get G() { return G; }, ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd, give, tune, posture, hurt, lose, shot, save, fleet, end });
+A = makeAtlas({ get orders() { return orders; }, get S() { return S; }, get T() { return T; }, get G() { return G; }, ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, setOrders, until, wait, goal, Snd, shot, save, fleet, finish, dim(l, p) { root.dataset.pos = p; View.light(l); View.mood(p); } });
+// 看板归谁画、谁响应：星域图和到访归 atlas.js，其余归 voyage.js
+{ const voyage = V, own = ['side', 'center', 'down', 'move', 'up', 'cursor', 'keys', 'tick']; V = Object.create(voyage, Object.fromEntries(own.map(k => [k, { value: (...a) => (A.on() ? A : voyage)[k](...a) }]))); Object.defineProperty(V, 'on', { value: () => A.on() || voyage.on() }); }
 C = makeConsoles({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, ICE, GOLD, HOT, WHT, al, label, Snd, line, clamp, give, fire, panel: k => St.show(k), get open() { return St.open; } }); S = fresh();
 const lights = p => { root.dataset.pos = p; View.light({ open: 1, guard: .78, strike: .62 }[p]); View.mood(p); };
 const MR = makeMusicRoom({ ICE, GOLD, HOT, WHT, al, label, font, dots, PN, clamp, Music, Snd, lights, closed() { lights(S.pos); if (!started) View.light(.8); else Snd.quiet(false); Snd.hold(paused); } });
@@ -404,7 +417,7 @@ const listen = () => { if (MR.on) return MR.close(); if (booting && !started) re
 async function boot() {
   if (started || booting) return; booting = true; Snd.init(); Snd.quiet(false); $('m').classList.add('boot'); View.stage(0); View.light(.02); await wait(.7); await Promise.race([View.ready, new Promise(r => setTimeout(r, 15000))]);
   View.stage(1); Snd.beep(60, 2.2, .3, 'sine', 240); await wait(.8); View.stage(2); Snd.beep(520, .12, .06); await wait(.6); View.stage(3); Snd.beep(110, .7, .15, 'sine', 330); await wait(.7);
-  started = true; shot('cruise'); posture('open', true); View.stage(4); Snd.key(); await wait(1.2); $('m').className = 'live'; G.start();
+  started = true; shot('cruise'); posture('open', true); View.stage(4); Snd.key(); await wait(1.2); $('m').className = 'live'; G.chart();
 }
 
 /* ---------- 手势与按键 ---------- */
@@ -453,10 +466,11 @@ H.addEventListener('pointerup', lift); H.addEventListener('pointercancel', lift)
 H.addEventListener('wheel', e => { e.preventDefault(); if (started && !MR.on && !V.on()) View.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 const keys = {};
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (MR.on && c !== 'KeyM') return MR.key(e); if (c === 'KeyL' && !e.repeat) return listen(); if (c.startsWith('Arrow')) { keys[c] = 1; e.preventDefault(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (MR.on && c !== 'KeyM') return MR.key(e); if (c === 'KeyL' && !e.repeat) return listen(); if (c.startsWith('Arrow')) { e.preventDefault(); if (/Left|Right/.test(c) && !e.repeat && started && !paused && A.arrow(c === 'ArrowLeft' ? -1 : 1)) return; keys[c] = 1; return; }
   if (c === 'KeyP') return pause(); if (c === 'KeyM') return $('mute').click(); if (c === 'KeyN') return $('music').click(); if (!started || paused || !$('end').hidden) return;
+  if (c === 'Space' && A.on() && A.space()) { e.preventDefault(); return; }
   if (c === 'Space' && (S.mode === 'belt' || S.mode === 'fight')) { e.preventDefault(); fire(); return; } if (c === 'Enter' && e.target.tagName !== 'BUTTON') { skip = true; return; }
-  if (e.repeat) return; if (c === 'Escape' && St.open) return St.show(''); if (c === 'BracketLeft' || c === 'BracketRight' || c === 'KeyF') return St.next(c === 'BracketLeft' ? -1 : 1); const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && war()) return pick(i); if (c === 'KeyR' && S.mode === 'plan') return P.choose(3); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
+  if (e.repeat) return; if (c === 'Escape' && St.open) return St.show(''); if (c === 'BracketLeft' || c === 'BracketRight' || c === 'KeyF') return St.next(c === 'BracketLeft' ? -1 : 1); const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return A.digit(+n[1]) || give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && war()) return pick(i); if (c === 'KeyR' && S.mode === 'plan') return P.choose(3); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
 });
 addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 
@@ -483,7 +497,7 @@ function room(dt) {
 }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const d = step(dt); paint(d || (paused && !MR.on ? 0 : dt)); requestAnimationFrame(loop); }
 View.own.show(true); View.own.snap(); View.cam(-8, 0, 0, 50, .12); View.cut(); posture('open', true); View.stage(4); View.light(.8, true); View.planet(18, 6, -160, 1.05); View.cut(); requestAnimationFrame(loop);
-window.bridge = { P, MR, listen, V, C, G, St, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
+window.bridge = { A, P, MR, listen, V, C, G, St, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
 
 // 页面更新后从最近的场景继续
 const resume = d => { const n = d?.S?.scene === 'contact' ? 'start' : d?.S?.scene; if (!n || started || booting || !G[n]) return; started = true; $('m').className = 'live'; S = Object.assign(fresh(), d.S); S.pos = PN[S.pos] ? S.pos : 'open'; S.sigSet = 0; View.stage(4); posture(S.pos, true); sz = ['guard', 'fight', 'peace'].includes(n) ? SHIP : 0; if (n === 'fight' || n === 'peace') field(); G[n](); };
