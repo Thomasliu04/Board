@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>望舒号舰桥</title>
+<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic, ray-traced control room in front of one giant curved display wall and commands a fleet from it: draws routes for swarms of over a thousand drones, tunes an unknown signal, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings. Room lights react to calm, guard and strike postures. A sci-fi captain simulator, swarm strategy and short story game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
+:root[data-pos=strike]{--c:var(--gold);--glass:#150b06d6;--edge:#ffba604d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#010306;color:var(--ink);font:400 16px/1.5 "Barlow Condensed","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+[hidden]{display:none!important}
+main{position:relative;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+main>div{position:absolute;z-index:2}
+#flash{inset:0;background:radial-gradient(#ff6a3a00 40%,#ff5a2a);opacity:0;pointer-events:none}
+.ui{opacity:0;transition:opacity 1.2s;pointer-events:none}.live .ui{opacity:1;pointer-events:auto}
+
+#read,#goal{clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap;pointer-events:none!important}
+#tools{right:clamp(6px,1.6vw,28px);top:0;display:flex}
+#tools button{min-height:44px;min-width:44px;padding:0 10px;color:var(--dim);font-size:15px;text-shadow:0 0 6px #000,0 0 2px #000;transition:color .2s}#tools button:hover{color:#fff}
+
+#low{left:50%;bottom:clamp(12px,2.6vh,28px);transform:translateX(-50%);width:min(50vw,900px);display:grid;gap:clamp(10px,1.8vh,18px);pointer-events:none!important}
+#log{justify-self:center;max-width:100%;text-align:center;cursor:pointer;font-size:clamp(17px,1.4vw,22px);font-weight:500;line-height:1.5}
+.live #log{pointer-events:auto}
+#log p{margin:0;padding:7px 20px 9px;text-wrap:balance;background:#02080fe6;border-left:3px solid var(--c)}
+#log b{display:block;font-weight:600;font-size:14px;line-height:1.35;color:var(--c)}
+#log .hot{border-color:var(--hot)}#log .hot b{color:var(--hot)}
+#ords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,300px);justify-content:center;gap:10px}
+#ords button{position:relative;min-height:74px;padding:11px 14px 12px 46px;text-align:left;background:var(--glass);border:1px solid var(--edge);border-top:2px solid var(--c);transition:background .2s,transform .2s;animation:in .45s backwards;align-content:center}
+.live #ords button{pointer-events:auto}
+#ords button:hover:not(:disabled){background:#12405ae6;transform:translateY(-4px)}
+[data-pos=strike] #ords button:hover:not(:disabled){background:#4a2810e6}
+#ords button:active:not(:disabled){transform:translateY(0)}
+#ords button:disabled{cursor:default}#ords button:disabled>*{opacity:.6}
+#ords strong{display:block;font-weight:600;font-size:19px;line-height:1.25}#ords small{font-size:15px;color:#c6dbe6;display:block;line-height:1.35;margin-top:2px}
+#ords kbd{position:absolute;left:14px;top:9px;font:inherit;font-weight:600;font-size:27px;line-height:1.1;color:var(--c)}#ords kbd.w{font-size:15px;left:9px;top:13px}
+#ords i{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);opacity:1!important}
+@keyframes in{from{opacity:0;translate:0 26px}}
+
+#pos{right:clamp(14px,2.4vw,44px);bottom:clamp(12px,2.6vh,28px);display:flex;gap:6px}
+#pos button{display:grid;justify-items:center;width:74px;padding:6px 0 5px;color:var(--dim);font-size:16px;font-weight:500;background:var(--glass);border:1px solid var(--edge);transition:color .3s,background .3s}
+#pos svg{width:46px;height:46px;overflow:visible}
+#pos circle{fill:currentColor}#pos .o{fill:none;stroke:currentColor;stroke-width:.8;stroke-opacity:.35}
+#pos button:hover{color:#fff}#pos [aria-pressed=true]{color:#fff;border-color:var(--c);box-shadow:inset 0 -3px var(--c)}#pos [aria-pressed=true] svg{color:var(--c)}
+
+#wings{left:clamp(14px,2.4vw,44px);bottom:clamp(12px,2.6vh,28px);display:flex;gap:6px}
+#wings button{width:98px;min-height:78px;padding:8px 11px;text-align:left;color:var(--dim);display:grid;grid-template-columns:1fr auto;align-items:baseline;background:var(--glass);border:1px solid var(--edge);transition:color .25s}
+#wings b{font-weight:600;font-size:25px;line-height:1;order:2}#wings em{font-style:normal;font-size:16px;font-weight:500}
+#wings svg{grid-column:1/-1;width:100%;height:8px;order:3}#wings rect{fill:currentColor}
+#wings [aria-pressed=true]{color:#fff;border-color:var(--c);box-shadow:inset 0 -3px var(--c)}
+
+#title{inset:0;display:grid;align-content:end;justify-items:center;text-align:center;padding:0 24px clamp(28px,6vh,70px);pointer-events:none;transition:opacity 1s;background:linear-gradient(#01030600 52%,#010306d9 82%)}
+#title h1{font-size:clamp(46px,6.4vw,104px);line-height:1.05;margin:0;font-weight:500;letter-spacing:.12em;text-indent:.12em;text-shadow:0 0 34px #000,0 0 8px #000}
+#title p{margin:10px 0 20px;font-size:clamp(17px,1.35vw,21px);color:#d9eaf4;text-shadow:0 0 10px #000,0 0 3px #000;text-wrap:balance}
+#title button{pointer-events:auto;min-height:56px;padding:0 40px;font-size:21px;font-weight:600;color:#02101a;background:var(--ice);transition:background .2s}
+#title button:hover{background:#fff}
+.boot #title,.live #title{opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+
+#end{inset:0;z-index:5!important;overflow:auto;display:grid;place-items:center;padding:28px 20px;background:#010408d9}
+#end>div{max-width:760px;width:100%;padding:clamp(20px,3.4vw,42px);background:#030d16eb;border:1px solid #a6e0ff40;border-top:3px solid var(--gold)}
+#end h2{font-size:clamp(40px,5.4vw,72px);font-weight:500;line-height:1.08;margin:2px 0 18px;letter-spacing:.04em}
+#end p{margin:0 0 12px;font-size:19px;max-width:36em}#end .q{color:var(--dim);font-size:16px}
+#end dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin:24px 0;padding:14px 0;border-block:1px solid #a6e0ff33}
+#end dt{font-size:15px;color:var(--dim)}#end dd{margin:0;font-size:34px;font-weight:600;line-height:1.15;color:var(--gold)}
+#end ul{display:flex;flex-wrap:wrap;gap:6px 24px;list-style:none;margin:0 0 20px;padding:0;color:#8299a6}#end li.on{color:#fff}#end li.on::before{content:"";display:inline-block;width:8px;height:8px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 0}
+#end button{min-height:52px;padding:0 34px;font-size:19px;font-weight:600;color:#02101a;background:var(--ice)}#end button:hover{background:#fff}
+
+@media(max-width:1280px) and (min-aspect-ratio:1/1){#low{width:min(94vw,860px)}#log{max-width:calc(94vw - 520px)}#wings,#pos{bottom:calc(clamp(12px,2.6vh,28px) + 96px)}#wings button{width:78px;min-height:66px;padding:6px 8px;grid-template-columns:1fr}#wings b{font-size:21px;order:0}#wings em{line-height:1.2}#pos button{width:66px}}
+@media(max-height:620px) and (min-aspect-ratio:1/1){#ords button{min-height:56px;padding-block:6px}#ords small{font-size:14px}#ords strong{font-size:17px}#pos svg{width:34px;height:34px}#wings,#pos{bottom:84px}#log p{padding-block:3px 5px}}
+@media(max-aspect-ratio:1/1){
+ #read{clip-path:none;height:auto;width:auto;overflow:visible;display:flex;gap:16px;left:14px;top:8px}
+ #read b{display:block;font-weight:600;font-size:23px;line-height:1.05}#read span{font-size:14px;color:var(--dim)}#read i{display:block;height:2px;background:var(--c);margin-top:3px;transform-origin:0 0}
+ #tools{right:2px;top:2px}#tools button{padding:0 6px;min-width:40px}
+ #low{left:0;right:0;transform:none;width:auto;padding:0 14px;bottom:14px;gap:10px}
+ #goal{clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;left:14px;right:14px;top:62px;text-align:center;font-size:17px;font-weight:600;line-height:1.3;color:var(--gold);text-shadow:0 0 8px #000,0 0 3px #000}
+ #log{font-size:17px}#log p{padding:6px 14px 8px}
+ #ords{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr;gap:8px}#ords button{min-height:52px;padding:7px 12px 8px 46px}#ords strong{font-size:18px}#ords kbd{top:8px}#ords kbd.w{top:11px}
+ #pos,#wings{bottom:auto;top:52%}#pos{right:14px}#wings{left:14px}
+ #pos button{width:52px;font-size:14px;padding:4px 0}#pos svg{width:32px;height:32px}
+ #wings{gap:4px}#wings button{width:58px;min-height:60px;padding:5px 6px;grid-template-columns:1fr}#wings b{font-size:18px;order:0}#wings em{font-size:14px;line-height:1.2}#wings svg{height:5px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="m">
+ <canvas id="gl" aria-label="主战术看板"></canvas>
+ <div id="flash"></div>
+ <div id="read" class="ui"><div><b id="t-hull">100</b><span>舰体</span><i id="b-hull"></i></div><div><b id="t-shield">100</b><span>护盾</span><i id="b-shield"></i></div><div><b id="t-dr">1200</b><span>无人机</span><i id="b-dr"></i></div></div>
+ <div id="goal" class="ui" aria-live="polite"></div>
+ <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="full">全屏</button></div>
+ <div id="wings" class="ui" role="group" aria-label="选择编队" hidden></div>
+ <div id="pos" class="ui" role="group" aria-label="舰队姿态"></div>
+ <div id="low" class="ui"><div id="log" aria-live="polite" title="点击或按回车，跳到下一句"></div><div id="ords"></div></div>
+ <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><button id="go">点亮控制室</button></div>
+ <div id="end" hidden role="dialog" aria-label="航行日志"></div>
+</main>
+<script src="three.min.js"></script>
+<script src="view.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

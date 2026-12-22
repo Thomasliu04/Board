@@ -1,0 +1,63 @@
+<!DOCTYPE html><meta charset=utf-8>
+<link rel=stylesheet href="F/fontsource-variable-noto-sans-sc-5.3.2/package/index.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/400.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/500.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/600.css">
+<style>body{margin:0;background:#000}</style><canvas id=c width=5760 height=1670></canvas>
+<script>
+// 看板的战术图层。背景 space.png 来自 planet.py
+const W=5760,H=1670,g=c.getContext('2d');let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,G=()=>(R()+R()+R()+R()-2)*1.0;
+const ICE='150,220,255',GOLD='255,186,96',RED='255,92,48',WHT='225,240,255';
+const col=(k,a)=>`rgba(${k},${a})`;
+const F=(s,w=500)=>`${w} ${s}px "Barlow Condensed","Noto Sans SC Variable"`;
+function line(p,k,a,w=2,d){g.strokeStyle=col(k,a);g.lineWidth=w;g.setLineDash(d||[]);g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke();g.setLineDash([])}
+function txt(s,x,y,sz,k=ICE,a=.9,al='left',w=500){g.font=F(sz,w);g.textAlign=al;g.fillStyle=col(k,a);g.letterSpacing=sz<40?'2px':'0px';g.fillText(s,x,y)}
+function dot(x,y,r,k,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col(WHT,a));q.addColorStop(.18,col(k,a));q.addColorStop(.45,col(k,a*.22));q.addColorStop(1,col(k,0));g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}
+function draw(bg){
+g.drawImage(bg,0,0,W,H);
+// 侧栏底部压暗
+for(const[x0,x1]of[[0,1500],[W,W-1500]]){const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,'rgba(0,6,14,.72)');q.addColorStop(.65,'rgba(0,6,14,.45)');q.addColorStop(1,'rgba(0,6,14,0)');g.fillStyle=q;g.fillRect(Math.min(x0,x1),0,1500,H)}
+g.globalCompositeOperation='lighter';
+// 十字网格
+for(let x=120;x<W;x+=240)for(let y=115;y<H;y+=240){line([[x-9,y],[x+9,y]],ICE,.28);line([[x,y-9],[x,y+9]],ICE,.28)}
+// 刻度环，与行星环同一倾角
+const cx=3040,cy=960,tl=-.235,k=.335;
+const el=(r,t)=>{const x=Math.cos(t)*r,y=Math.sin(t)*r*k;return[cx+x*Math.cos(tl)-y*Math.sin(tl),cy+x*Math.sin(tl)+y*Math.cos(tl)]};
+const arc=(r,a,b,K,al,w,d)=>{const p=[];for(let i=0;i<=200;i++)p.push(el(r,a+(b-a)*i/200));line(p,K,al,w,d)};
+arc(1880,.02,3.1,ICE,.75,3);arc(1880,3.1,6.28,ICE,.28,2,[14,12]);arc(2130,.3,2.7,ICE,.35,2);arc(2130,3.6,5.8,GOLD,.5,3);arc(2420,0,6.2832,ICE,.16,2,[4,16]);
+for(let i=0;i<360;i++){const t=i/360*6.2832,L=i%30?i%5?16:34:64;line([el(1896,t),el(1896+L,t)],ICE,i%30?.38:.85,i%30?2:4)}
+for(let i=0;i<12;i++){const t=i/12*6.2832,[x,y]=el(2030,t);if(y<H-190&&y>200&&i!=11)txt(String(i*30).padStart(3,'0'),x,y+10,30,ICE,.7,'center')}
+// 己方编队
+const trail=(x,y,vx,vy,K,L,a)=>{const q=g.createLinearGradient(x,y,x-vx*L,y-vy*L);q.addColorStop(0,col(K,a));q.addColorStop(1,col(K,0));g.strokeStyle=q;g.lineWidth=2.4;g.beginPath();g.moveTo(x,y);g.lineTo(x-vx*L,y-vy*L);g.stroke()};
+const wing=(x,y,an,n,sp,nm,ct)=>{const ca=Math.cos(an),sa=Math.sin(an);for(let i=0;i<n;i++){const row=Math.floor(Math.sqrt(i)),c0=i-row*row-row;const lx=-row*sp*.95+G()*7,ly=c0*sp*.62+G()*7;const X=x+lx*ca-ly*sa*.72,Y=y+lx*sa+ly*ca*.72;trail(X,Y,ca,sa,ICE,120+R()*60,.42);dot(X,Y,i?15:30,ICE,.95);g.strokeStyle=col(WHT,.9);g.lineWidth=2;g.beginPath();g.moveTo(X-8*ca+6*sa,Y-8*sa-6*ca);g.lineTo(X+9*ca,Y+9*sa);g.lineTo(X-8*ca-6*sa,Y-8*sa+6*ca);g.stroke()}
+ br(x-sp*3,y,sp*5.2,ICE);txt(nm,x-sp*5.4,y-sp*5.2-52,46,WHT,.95,'left',600);txt(ct,x-sp*5.4,y-sp*5.2-14,30,ICE,.8)};
+const br=(x,y,s,K,a=.85)=>{for(const[i,j]of[[-1,-1],[1,-1],[1,1],[-1,1]])line([[x+i*s,y+j*(s-34)],[x+i*s,y+j*s],[x+i*(s-34),y+j*s]],K,a,3)};
+wing(1830,560,.14,49,34,'第一编队','无人机 480　护卫');wing(1960,1120,-.16,64,34,'第二编队','无人机 610　待命');wing(2480,330,.32,25,28,'侦察组','无人机 90　前出');
+// 航线
+const bz=(a,b,c1,d,K,al,w,ds)=>{const p=[];for(let i=0;i<=80;i++){const t=i/80,u=1-t;p.push([u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c1[0]+t*t*t*d[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c1[1]+t*t*t*d[1]])}line(p,K,al,w,ds);return p};
+bz([1870,565],[2300,380],[3300,-60],[4040,430],ICE,.8,3,[26,14]);bz([2000,1115],[2700,1500],[3600,1500],[4080,900],ICE,.8,3,[26,14]);
+// 守卫集群
+const ex=4240,ey=640;for(let i=0;i<1500;i++){const r=90+Math.pow(R(),.7)*470,t=R()*6.283,z=G();const X=ex+Math.cos(t)*r*1.05,Y=ey+Math.sin(t)*r*.42+z*r*.18-Math.cos(t)*r*.16;const vx=-Math.sin(t),vy=Math.cos(t)*.42;const near=Math.sin(t)*.5+.5;trail(X,Y,vx,vy,i%9?RED:GOLD,26+near*62,.16+near*.3);dot(X,Y,5+near*8,i%7?RED:GOLD,.35+near*.6)}
+dot(ex,ey,150,GOLD,.55);dot(ex,ey,46,GOLD,1);
+g.strokeStyle=col(GOLD,.95);g.lineWidth=3;g.save();g.translate(ex,ey);g.rotate(.785);g.strokeRect(-46,-46,92,92);g.restore();
+br(ex,ey,170,GOLD,.95);line([[ex+170,ey-170],[ex+260,ey-330],[ex+560,ey-330]],GOLD,.9,3);
+txt('拾光号',ex+270,ey-352,72,GOLD,1,'left',600);txt('失联 31 年　核心仍有热源',ex+270,ey-282,34,GOLD,.85);
+g.globalCompositeOperation='source-over';g.fillStyle='rgba(12,2,0,.62)';g.fillRect(ex-150,ey+345,560,125);g.globalCompositeOperation='lighter';txt('守卫集群　1,204',ex-120,ey+400,46,RED,1,'left',600);txt('接近速度 3.2 千米每秒',ex-120,ey+446,32,RED,.85);
+// 顶栏
+line([[90,120],[1980,120],[2040,80],[3720,80],[3780,120],[W-90,120]],ICE,.7,3);
+txt('望舒号　主战术看板',110,92,62,WHT,.98,'left',600);txt('星历 2391.12.22　15:26:41',W-110,92,50,WHT,.95,'right',500);
+txt('接触判定　未确认敌意',W/2,66,46,GOLD,1,'center',600);
+// 左栏
+let x=110,y=235;const hd=(s,x,y,w,K=ICE)=>{txt(s,x,y,46,WHT,.98,'left',600);line([[x,y+22],[x+w,y+22]],K,.55,2);line([[x,y+22],[x+90,y+22]],K,1,6)};
+hd('舰队状态',x,y,1060);
+[['舰体完整',.96,ICE],['护盾',.82,ICE],['主炮充能',.41,GOLD],['推进剂',.67,ICE],['无人机',.93,ICE]].forEach(([n,v,K],i)=>{const Y=y+92+i*82;txt(n,x,Y+12,40,WHT,.88);for(let j=0;j<44;j++){g.fillStyle=col(K,j/44<v?.85:.12);g.fillRect(x+250+j*15,Y-20,9,34)}txt(Math.round(v*100)+'%',x+1060,Y+14,50,K,1,'right',600)});
+hd('航道重力剖面',x,760,1060);
+for(let l=0;l<15;l++){const p=[];for(let i=0;i<=120;i++){const u=i/120;const h=Math.exp(-Math.pow((u-.6+l*.012)/.13,2))*(190-l*9)+Math.exp(-Math.pow((u-.22)/.06,2))*(46+Math.sin(l)*14)+Math.sin(u*40+l*1.7)*4;p.push([x+l*8+u*940,1130+l*19-h])}line(p,l<2?WHT:ICE,.9-l*.05,2.4)}
+// 右栏
+x=W-1170;hd('信号解析',x,980,1060,GOLD);
+for(let i=0;i<212;i++){const u=i/212,e=Math.exp(-Math.pow((u-.38)/.05,2))+.7*Math.exp(-Math.pow((u-.71)/.025,2))+.4*Math.exp(-Math.pow((u-.55)/.02,2));const h=12+e*150+R()*26;g.fillStyle=col(e>.3?GOLD:ICE,.45+Math.min(.5,e));g.fillRect(x+i*5,1190-h,3,h);}
+for(let r=0;r<24;r++)for(let i=0;i<132;i++){const u=i/132,e=Math.exp(-Math.pow((u-.38-Math.sin(r*.3)*.012)/.045,2))+.7*Math.exp(-Math.pow((u-.71)/.02,2));const v=Math.max(0,e*(.5+R()*.6)+R()*.16);g.fillStyle=col(e>.3?GOLD:ICE,v*.75);g.fillRect(x+i*8,1206+r*8,7,7)}
+// 底部时间轴
+line([[90,H-150],[W-90,H-150]],ICE,.6,3);for(let i=0;i<=232;i++){const X=90+i*24;line([[X,H-150],[X,H-150+(i%10?14:34)]],ICE,i%10?.4:.9,i%10?2:3);if(i%20==0)txt(`T${i<100?'-':'+'}${String(Math.abs(i-100)*3).padStart(3,'0')}`,X+8,H-88,30,ICE,.8)}
+g.fillStyle=col(ICE,.14);g.fillRect(90,H-190,2400,40);g.fillStyle=col(GOLD,.3);g.fillRect(2490,H-190,960,40);txt('当前',2500,H-206,38,GOLD,1,'left',600);line([[2490,H-240],[2490,H-60]],GOLD,1,5);
+[[600,'收到求救信号'],[1480,'越过行星环'],[2960,'决策窗口'],[4100,'集群抵达']].forEach(([X,s],i)=>{dot(X,H-150,34,i>1?GOLD:ICE,1);txt(s,X+26,H-206+(i==2?0:0),36,i>1?GOLD:WHT,.9)});
+g.globalCompositeOperation='source-over'}
+addEventListener('load',async()=>{const t='望舒号主战术看板星历接触判定未确认敌意拾光失联年核心仍有热源守卫集群接近速度千米每秒舰队状态体完整护盾炮充能推进剂无人机航道重力剖面信解析当前收到求救越过行环决策窗口抵达第一二编侦察组待命前出　0123';for(const w of[500,600])await document.fonts.load(F(40,w),t);await document.fonts.ready;const i=new Image;i.onload=()=>{draw(i);document.title='ok'};i.src=new URLSearchParams(location.search).get('bg')||'space.png'})
+</script>
