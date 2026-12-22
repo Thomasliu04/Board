@@ -113,18 +113,19 @@ def silent():
         d = int(s.t(beats)*SR); o = B.copy(); w = B
         for i in range(k): w = np.vstack([np.zeros((d, 2)), w[:-d]])[:, ::-1] * fb; o += w
         return o
+    N = {k: [] for k in ('sub','pad','ping','dat','bas','tick','arp','kick','brm','saw','ris','clap')}   # 合成声部的音符，供导出 MIDI
     # 展开：低频底噪、长铺底、声呐、远处的数据声
     sub, pad, ping, dat = buf(), buf(), buf(), buf(); nr = [[], [], []]
     for i in range(6):
         b = i*BL; d = s.t(BL); f = hz(RT[i]); n = int((d+.5)*SR); t = np.arange(n)/SR; e = np.minimum(1, t/.5)*np.clip((d+.5-t)/.5, 0, 1)
-        x = (np.sin(2*np.pi*f*t)+.35*np.sin(2*np.pi*2*f*t)*(.6+.4*np.sin(2*np.pi*t/2.4))+.12*np.sin(2*np.pi*3*f*t))*e; put(sub, b, np.stack([x, x], 1)); nr[0].append((b, BL, RT[i], 70))
-        for p in PAD[i]: put(pad, b, synth(hz(p), d, lambda t: 420+520*(.5-.5*np.cos(2*np.pi*t/d)), a=1.6, rel=1.5, det=(-9,-4,3,8), seed=i)); nr[0].append((b, BL, p, 40))
+        x = (np.sin(2*np.pi*f*t)+.35*np.sin(2*np.pi*2*f*t)*(.6+.4*np.sin(2*np.pi*t/2.4))+.12*np.sin(2*np.pi*3*f*t))*e; put(sub, b, np.stack([x, x], 1)); nr[0].append((b, BL, RT[i], 70)); N['sub'].append(nr[0][-1])
+        for p in PAD[i]: put(pad, b, synth(hz(p), d, lambda t: 420+520*(.5-.5*np.cos(2*np.pi*t/d)), a=1.6, rel=1.5, det=(-9,-4,3,8), seed=i)); nr[0].append((b, BL, p, 40)); N['pad'].append((b, BL, p, 70))
         for tt, p in zip((2, 3.5, 4.5), MOT[i]):
-            n = int(2.4*SR); t = np.arange(n)/SR; f = hz(p); x = np.sin(2*np.pi*f*t+1.1*np.exp(-t/.12)*np.sin(2*np.pi*f*2.76*t))*ad(n, .004, .55); put(ping, b+tt, np.stack([x, x], 1)); nr[0].append((b+tt, 1.5, p, 90))
+            n = int(2.4*SR); t = np.arange(n)/SR; f = hz(p); x = np.sin(2*np.pi*f*t+1.1*np.exp(-t/.12)*np.sin(2*np.pi*f*2.76*t))*ad(n, .004, .55); put(ping, b+tt, np.stack([x, x], 1)); nr[0].append((b+tt, 1.5, p, 90)); N['ping'].append(nr[0][-1])
         for k in range(64):
             if r.random() < .3:
-                p = P(PAD[i][r.integers(1, 4)])+24+12*r.integers(0, 2); n = int(.09*SR); q = r.uniform(-1, 1); x = np.sin(2*np.pi*hz(p)*np.arange(n)/SR)*ad(n, .003, .02)*r.uniform(.3, 1); put(dat, b+k*.25, np.stack([x*(1-q), x*(1+q)], 1))
-    s.add(0, sub, -27, wet=.05, notes=None); s.add(0, pad, -26, wet=.4, swell=swell(32, .6)); s.add(0, echo(ping, .75, .5), -27, wet=.6); s.add(0, dat, -40, wet=.7)
+                p = P(PAD[i][r.integers(1, 4)])+24+12*r.integers(0, 2); n = int(.09*SR); q = r.uniform(-1, 1); x = np.sin(2*np.pi*hz(p)*np.arange(n)/SR)*ad(n, .003, .02)*r.uniform(.3, 1); N['dat'].append((b+k*.25, .15, p, 40+60*np.abs(x).max())); put(dat, b+k*.25, np.stack([x*(1-q), x*(1+q)], 1))
+    s.add(0, sub, midi=(39, N['sub']), lufs=-27, wet=.05, notes=None); s.add(0, pad, midi=(89, N['pad']), lufs=-26, wet=.4, swell=swell(32, .6)); s.add(0, echo(ping, .75, .5), midi=(98, N['ping']), lufs=-27, wet=.6); s.add(0, dat, midi=(80, N['dat']), lufs=-40, wet=.7)
     # 护卫：十六分脉冲，截止频率四小节扫一圈，像雷达；计时声
     bas, tick, arp = buf(), buf(), buf()
     for i in range(6):
@@ -132,26 +133,26 @@ def silent():
         for k in range(64):
             b = i*BL+k*.25; ph = 2*np.pi*(k/64); c = 260+900*(.5-.5*np.cos(ph))**1.5; acc = k % 16 in (0, 3, 6, 10, 13)
             put(bas, b, synth(f*(2 if k % 16 in (6, 13) else 1), .1, lambda t: c*(.35+np.exp(-t/.05)*(1.6 if acc else .8)), a=.004, rel=.05, det=(-5, 5), seed=k), 1 if acc else .62)
-            nr[1].append((b, .2, RT[i] if f > 50 and hz(RT[i]) > 50 else P(RT[i])+12, 90 if acc else 55))
-            if k % 3 == 0: p = ar[(k//3) % 3]; put(arp, b, synth(hz(p), .16, lambda t: 500+1500*np.exp(-t/.07), a=.004, rel=.12, odd=True, det=(-3, 3), seed=k), .5+.5*(.5-.5*np.cos(ph))); nr[1].append((b, .4, p, 60))
-            n = int(.05*SR); x = r.normal(size=n)*ad(n, .001, .012 if k % 4 else .025); put(tick, b, np.stack([x*(.7+.3*(k % 2)), x*(1-.3*(k % 2))], 1), (1, .3, .55, .3)[k % 4])
-    s.add(1, bas, -20, wet=.06); s.add(1, tick, -35, wet=.15, hp=5000); s.add(1, echo(arp, .75, .4, 4), -28, wet=.35)
+            nr[1].append((b, .2, RT[i] if f > 50 and hz(RT[i]) > 50 else P(RT[i])+12, 90 if acc else 55)); N['bas'].append((b, .2, P(nr[1][-1][2])+(12 if k % 16 in (6, 13) else 0), nr[1][-1][3]))
+            if k % 3 == 0: p = ar[(k//3) % 3]; put(arp, b, synth(hz(p), .16, lambda t: 500+1500*np.exp(-t/.07), a=.004, rel=.12, odd=True, det=(-3, 3), seed=k), .5+.5*(.5-.5*np.cos(ph))); nr[1].append((b, .4, p, 60)); N['arp'].append(nr[1][-1])
+            N['tick'].append((b, .1, 42, (100, 45, 70, 45)[k % 4])); n = int(.05*SR); x = r.normal(size=n)*ad(n, .001, .012 if k % 4 else .025); put(tick, b, np.stack([x*(.7+.3*(k % 2)), x*(1-.3*(k % 2))], 1), (1, .3, .55, .3)[k % 4])
+    s.add(1, bas, midi=(38, N['bas']), lufs=-20, wet=.06); s.add(1, tick, midi=(-1, N['tick']), lufs=-35, wet=.15, hp=5000); s.add(1, echo(arp, .75, .4, 4), midi=(80, N['arp']), lufs=-28, wet=.35)
     # 突击：心跳式低鼓、太鼓、低音轰鸣、锯齿波快速音型
     kick, brm, saw, ris, clap = buf(), buf(), buf(), buf(), buf(); tk, tb, hn = [], [], []
     n = int(.45*SR); t = np.arange(n)/SR; K = np.sin(2*np.pi*(46*t+90*.035*(1-np.exp(-t/.035))))*np.exp(-t/.16)+.25*r.normal(size=n)*np.exp(-t/.004); K = np.tanh(K*1.8); K = np.stack([K, K], 1)
     for i in range(6):
         o = i*BL; f = hz(RT[i]); f = f if f > 50 else f*2; up = [P(x)+12 for x in PAD[i]]
         for bar in range(4):
-            for q, g in ((0, 1), (.75, .6), (2, .95), (2.75, .55)): put(kick, o+bar*4+q, K, g); nr[2].append((o+bar*4+q, .3, -1, 100*g))
+            for q, g in ((0, 1), (.75, .6), (2, .95), (2.75, .55)): put(kick, o+bar*4+q, K, g); nr[2].append((o+bar*4+q, .3, -1, 100*g)); N['kick'].append((o+bar*4+q, .3, 36, 120*g**.5))
             for q, v in ((1, 80), (1.75, 70), (3, 104), (3.5, 76), (3.75, 88)): tk.append((o+bar*4+q, .4, 45 if q == 3 else 52, v))
-            m = int(1.*SR); x = r.normal(size=(m, 2))*ad(m, .002, .09)[:, None]; put(clap, o+bar*4+3, x)
+            N['clap'].append((o+bar*4+3, .3, 39, 90)); m = int(1.*SR); x = r.normal(size=(m, 2))*ad(m, .002, .09)[:, None]; put(clap, o+bar*4+3, x)
         for h, g in ((0, 1), (8, .7)):
-            x = sum(synth(f*q, s.t(5), lambda t: 180+1500*np.exp(-((t-.25)/.5)**2)+300*np.exp(-t/1.2), a=.03, rel=1.4, det=(-14,-5,6,13), seed=9) for q in (1, 1.4983, 2)); put(brm, o+h, np.tanh(x*.7), g)
+            x = sum(synth(f*q, s.t(5), lambda t: 180+1500*np.exp(-((t-.25)/.5)**2)+300*np.exp(-t/1.2), a=.03, rel=1.4, det=(-14,-5,6,13), seed=9) for q in (1, 1.4983, 2)); put(brm, o+h, np.tanh(x*.7), g); N['brm'] += [(o+h, 5, round(69+12*np.log2(f*q/440)), 115*g**.5) for q in (1, 1.4983, 2)]
             tb += [(o+h, 5, P(RT[i])+12, 112), (o+h, 5, P(RT[i])+19 if i < 5 else P(RT[i])+24, 104)]
         hn += [(o+8, 2, P(MOT[i][0])-12, 100), (o+10, 2, P(MOT[i][1])-12, 102), (o+12, 4, P(MOT[i][2])-12, 104)]
-        for k in range(64): p = up[(0, 1, 2, 3, 2, 1, 3, 2)[k % 8]]; put(saw, o+k*.25, synth(hz(p), .1, lambda t: (900+1700*k/64)*(.4+np.exp(-t/.06)), a=.004, rel=.06, det=(-8, 0, 8), seed=k), 1 if k % 4 == 0 else .7); nr[2].append((o+k*.25, .2, p, 70))
-        m = int(s.t(4)*SR); u = np.linspace(0, 1, m); x = r.normal(size=(m, 2)); lo = sosfilt(butter(2, (400, 1500), 'band', fs=SR, output='sos'), x, axis=0); hi = sosfilt(butter(2, (1800, 6000), 'band', fs=SR, output='sos'), x, axis=0); put(ris, o+12, (lo*(1-u)[:, None]+hi*u[:, None])*(u**2.5*np.clip((1-u)/.02, 0, 1))[:, None])
-    s.add(2, kick, -19, wet=.08); s.add(2, brm, -22, wet=.35); s.add(2, saw, -27, wet=.25, hp=250); s.add(2, ris, -33, wet=.3); s.add(2, clap, -31, wet=.6, hp=300, lp=4500)
+        for k in range(64): p = up[(0, 1, 2, 3, 2, 1, 3, 2)[k % 8]]; put(saw, o+k*.25, synth(hz(p), .1, lambda t: (900+1700*k/64)*(.4+np.exp(-t/.06)), a=.004, rel=.06, det=(-8, 0, 8), seed=k), 1 if k % 4 == 0 else .7); nr[2].append((o+k*.25, .2, p, 70)); N['saw'].append((o+k*.25, .2, p, 100 if k % 4 == 0 else 84))
+        N['ris'].append((o+12, 4, 60, 100)); m = int(s.t(4)*SR); u = np.linspace(0, 1, m); x = r.normal(size=(m, 2)); lo = sosfilt(butter(2, (400, 1500), 'band', fs=SR, output='sos'), x, axis=0); hi = sosfilt(butter(2, (1800, 6000), 'band', fs=SR, output='sos'), x, axis=0); put(ris, o+12, (lo*(1-u)[:, None]+hi*u[:, None])*(u**2.5*np.clip((1-u)/.02, 0, 1))[:, None])
+    s.add(2, kick, midi=(-1, N['kick']), lufs=-19, wet=.08); s.add(2, brm, midi=(62, N['brm']), lufs=-22, wet=.35); s.add(2, saw, midi=(81, N['saw']), lufs=-27, wet=.25, hp=250); s.add(2, ris, midi=(119, N['ris']), lufs=-33, wet=.3); s.add(2, clap, midi=(-1, N['clap']), lufs=-31, wet=.6, hp=300, lp=4500)
     s.play(2, 116, tk, -22, wet=.35, drum=True); s.play(2, 57, tb, -25, wet=.4, early=.04); s.play(2, 60, hn, -23, wet=.5, early=.05)
     for k in range(3): s.roll[k] += [[round(b % 96, 3), d, int(P(p)), round(min(1, v/110), 2)] for b, d, p, v in nr[k]]
     return s, 3.2
