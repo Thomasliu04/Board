@@ -3,8 +3,8 @@ const $ = i => document.getElementById(i), root = document.documentElement, clam
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap'; document.head.append(l); }
 
 /* ---------- 状态 ---------- */
-const fresh = () => ({ scene: 'start', mode: 'idle', pos: 'open', hull: 100, shield: 100, charge: 0, dr: 1200, key: 0, scouted: false, pods: 23, route: '', trip: 0, sus: 45, foe: 100, prog: 0, hits: 0, path: [], fought: false, tuning: false, pw: { shield: 2, gun: 2, eng: 2 }, ...V?.fresh() });
-let V = null, C = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
+const fresh = () => ({ scene: 'start', mode: 'idle', pos: 'open', hull: 100, shield: 100, charge: 0, dr: 1200, key: 0, scouted: false, pods: 23, route: '', trip: 0, sus: 45, foe: 100, prog: 0, hits: 0, path: [], fought: false, tuning: false, pw: { shield: 2, gun: 2, eng: 2 }, ...V?.fresh(), ...St?.fresh() });
+let V = null, C = null, St = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
 const RX = 15, RY = 7.5, SHIP = 38, CORE = { x: 0, y: 4, z: -36 };   // 编队可横移的范围；对峙时舰与守卫的位置
 const WN = ['苍鹭', '游隼', '夜鸦'], WK = ['Q', 'W', 'E'];
 let W = [], E = [], sel = 0;
@@ -74,7 +74,7 @@ Music.preload();
 let waits = [], skip = false;
 const until = f => new Promise(r => waits.push({ f, r }));
 const wait = s => { const e = T + s; return until(() => T >= e); };
-const WHO = { 沈砚: '大副', 洛川: '领航员', 伊莎: '科学官', 凯德: '战术官', 老葛: '轮机长' };
+const WHO = { 沈砚: '大副', 洛川: '领航员', 伊莎: '科学官', 凯德: '战术官', 老葛: '轮机长', 祁遥: '测绘员' };
 function line(who, text) {
   const p = document.createElement('p'), b = document.createElement('b'); b.textContent = WHO[who] ? WHO[who] + ' ' + who : who; p.append(b, text); p.className = who === '凯德' && S.mode === 'fight' ? 'hot' : '';
   $('log').replaceChildren(p); Snd.talk();
@@ -201,6 +201,7 @@ function drawHud() {
   if (S.mode === 'fight') {
     for (const e of E) if (e.n > 0 && e.go) { const p = View.at(e), t = e.to === 'ship' ? { x: 0, y: 0, z: SHIP } : W[e.to]; poly([e, t], HOT, 1, [2, 6], .8); txt(String(Math.round(e.n)), p.x + p.px(5) + 3, p.y, HOT, s, 600); }
     W.forEach((q, i) => { if (q.n <= 0) return; const p = View.at(q), on = i === sel, c = on ? WHT : ICE, r = p.px(8.5); if (q.path.length) { poly([q, ...q.path], WHT, on ? 2 : 1.1, [10, 6], .9); const d = View.at(q.path[q.path.length - 1]); diamond(d.x, d.y, 6, WHT); } bracket(g, p.x, p.y, r, c, on ? 1 : .55, on ? 1.6 : .9, r * .72); if (!small || on) txt(small ? WN[i] : `${WN[i]} ${Math.round(q.n)}`, p.x - r, p.y + r * .72 + s, c, s, on ? 600 : 500); });
+    if (St.well) for (let i = 0; i < 3; i++) poly(Array.from({ length: 33 }, (_, j) => { const r = 15 * ((i / 3 - T * .4 % .333 + .333) % 1 + .02); return { x: St.well.x + Math.cos(j * .1964) * r, y: 0, z: St.well.z + Math.sin(j * .1964) * r }; }), GOLD, 1.4, null, .8);
     const q = View.at({ x: 0, y: 0, z: SHIP }); arc(q.x, q.y, 18, 0, TAU, ICE, .8, .4); arc(q.x, q.y, 18, -1.57, -1.57 + TAU * S.charge / 100, S.charge >= 100 ? WHT : GOLD, 2.2); if (aim && S.charge >= 100 && !drag) poly([{ x: 0, y: 0, z: SHIP }, far(aim)], WHT, .9, [2, 5], .6);
   }
   if (drag?.trail) { g.lineCap = 'round'; for (let i = 1; i < drag.trail.length; i++) { const k = i / drag.trail.length; stroke(g, [drag.trail[i - 1], drag.trail[i]], ICE, k * .3, 2 + 9 * k); stroke(g, [drag.trail[i - 1], drag.trail[i]], WHT, k * .9, .6 + 2.4 * k); } g.lineCap = 'butt'; }
@@ -227,9 +228,16 @@ const far = a => { const l = Math.hypot(a.x, a.z - SHIP) || 1; return { x: a.x /
 function hurt(d, big) { const a = Math.min(S.shield, d); S.shield -= a; S.hull = Math.max(0, S.hull - (d - a)); if (big) { S.hits++; View.kick(.4 + d / 45); Snd.hit(); if (!View.calm) $('flash').animate([{ opacity: a < d ? .9 : .4 }, { opacity: 0 }], 500); } }
 const lose = k => { S.dr = Math.max(0, Math.round(S.dr - k)); };
 const steps = [{ x: -13, y: 2, z: 24 }, { x: 0, y: 5, z: 18 }, { x: 13, y: 2, z: 24 }];
-function field() { W = steps.map(p => ({ ...p, n: S.dr / 3, path: [], yaw: Math.PI })); E = [0, 1, 2, 3].map(i => ({ n: 300, a: i * 1.571, x: 0, y: 4, z: -36, go: false, to: 'ship' })); View.foe.g.forEach((g, i) => { g.n = 300; g.x = CORE.x; g.y = CORE.y; g.z = gz; g.h = []; }); sel = 1; }
+function field() { W = steps.map((p, i) => ({ ...p, n: S.dr * S.split[i], path: [], yaw: Math.PI })); E = [0, 1, 2, 3].map(i => ({ n: 300, a: i * 1.571, x: 0, y: 4, z: -36, go: false, to: 'ship' })); View.foe.g.forEach((g, i) => { g.n = 300; g.x = CORE.x; g.y = CORE.y; g.z = gz; g.h = []; }); sel = 1; }
+let R = null;
+// 信号台干扰：冲出来的敌机掉头，下一波也推迟
+function jam() { for (const e of E) e.go = false; launch = Math.max(launch, 7); }
+// 战术台的全队指令
+function wingsGo(k) { W.forEach((w, i) => { if (w.n <= 0) return; const q = steps[i]; let t = { x: q.x * .8, y: 3, z: q.z + 4 }; if (k === 'core') t = { x: CORE.x + (i - 1) * 7, y: 3, z: CORE.z + 8 }; if (k === 'meet') { const e = E.filter(e => e.n > 0).sort((a, b) => (b.go - a.go) || dist(a, w) - dist(b, w))[0]; if (e) t = { x: e.x + (i - 1) * 3, y: 3, z: e.z }; } w.path = [t]; }); }
 function fire() {
   if (S.charge < 100 || !(S.mode === 'belt' || S.mode === 'fight')) return; S.charge = 0; Snd.fire(); View.kick(.2);
+  if (S.mode === 'belt' && S.gunm === 'fan') { View.bolt(V3(sx, sy, -5), V3(sx, sy, -60), 0xd8f8ff, .2); for (const r of View.rocks) if (r.visible && r.position.z < -4 && r.position.z > -80 && Math.hypot(r.position.x - sx, r.position.y - sy) < r.scale.x + 9) { View.bolt(V3(sx, sy, -5), r.position.clone(), 0xffd9a0, .16); View.boom(r.position, 0xffc08a, r.scale.x * 2.2); r.visible = false; Snd.hit(); } return; }
+  if (S.mode === 'fight' && S.gunm === 'fan') { const a = aim || CORE; for (let i = 0; i < 7; i++) View.bolt(V3(0, 0, SHIP - 4), V3(a.x + Math.cos(i * .9) * i * 1.6, 3, a.z + Math.sin(i * .9) * i * 1.6), 0xffd9a0, .3); for (const e of E) if (e.n > 0 && Math.hypot(e.x - a.x, e.z - a.z) < 17) { e.n *= .62; View.boom(V3(e.x, e.y, e.z), 0xff8a4a, 6); } if (Math.hypot(CORE.x - a.x, CORE.z - a.z) < 17) { S.foe = Math.max(0, S.foe - 9); Snd.hit(); } return; }
   if (S.mode === 'belt') {
     const r = View.rocks.filter(r => r.visible && r.position.z < -8 && Math.hypot(r.position.x - sx, r.position.y - sy) < r.scale.x + 5).sort((a, b) => b.position.z - a.position.z)[0], to = r ? r.position.clone() : V3(sx, sy, -200);
     for (const k of [-3, 0, 3]) View.bolt(V3(sx + k, sy, -5), to, 0xd8f8ff, .16, k ? null : () => { if (r && r.visible) { View.boom(r.position, 0xffc08a, r.scale.x * 2.6); r.visible = false; Snd.hit(); } }); return;
@@ -240,32 +248,32 @@ function fire() {
   if (off(CORE) < 8) { S.foe = Math.max(0, S.foe - 20); View.boom(V3(CORE.x, CORE.y, CORE.z), 0xffb27a, 9); Snd.hit(); } if (own) line('凯德', '主炮扫到了我们自己的编队！开火前先把线路让出来。');
 }
 function sim(dt) {
-  S.shield = clamp(S.shield + (S.pos === 'guard' ? 3.2 : 2) * S.pw.shield / 2 * dt, 0, 100);
+  S.shield = clamp(S.shield + (S.pos === 'guard' ? 3.2 : 2) * S.pw.shield / 2 * R.shield() * dt, 0, 100); if (S.mode === 'fight') S.hull = Math.min(100, S.hull + R.mend() * dt);
   const belt = S.mode === 'belt', fight = S.mode === 'fight', en = .7 + .15 * S.pw.eng, k = clamp(3.4 * en * dt, 0, 1), vm = 23 * en * dt;
   px += clamp(((belt ? tx * RX : 0) - px) * k, -vm, vm); py += clamp(((belt ? ty * RY : 0) - py) * k, -vm, vm);
   const front = ['guard', 'fight', 'peace'].includes(S.scene); sz += ((front ? SHIP : 0) - sz) * Math.min(1, dt * .9); sx = px; sy = py;
-  flow += ((belt ? 58 : S.cruise ? 24 : front ? 1 : 6) - flow) * Math.min(1, dt * 1.2); if (belt || fight) S.charge = clamp(S.charge + (belt ? 24 : 8.5) * (S.pos === 'strike' ? 1.3 : 1) * (.5 + .25 * S.pw.gun) * dt, 0, 100);
+  flow += ((belt ? 58 * R.belt() : S.cruise ? 24 : front ? 1 : 6) - flow) * Math.min(1, dt * 1.2); if (belt || fight) S.charge = clamp(S.charge + (belt ? 24 : 8.5) * (S.pos === 'strike' ? 1.3 : 1) * (.5 + .25 * S.pw.gun) * R.charge() * dt, 0, 100);
 
   if (belt) {
-    S.prog = Math.min(1, S.prog + .034 * dt); S.trip = S.prog; spawn -= dt;
-    if (spawn <= 0 && S.prog < .92) { spawn = rnd(.34, .64) - S.prog * .12; const r = View.rocks.find(r => !r.visible); if (r) { const at = Math.random() < .5; r.scale.setScalar(rnd(1.3, 3.8)); r.position.set(at ? sx + rnd(-3, 3) : rnd(-32, 32), at ? sy + rnd(-2, 2) : rnd(-16, 16), -230); r.userData = { sx: rnd(-1, 1), sy: rnd(-1, 1) }; r.visible = true; } }
+    S.prog = Math.min(1, S.prog + .034 * R.belt() * dt); S.trip = S.prog; spawn -= dt;
+    if (spawn <= 0 && S.prog < .92) { spawn = (rnd(.34, .64) - S.prog * .12) * R.rocks() / R.belt(); const r = View.rocks.find(r => !r.visible); if (r) { const at = Math.random() < .5; r.scale.setScalar(rnd(1.3, 3.8)); r.position.set(at ? sx + rnd(-3, 3) : rnd(-32, 32), at ? sy + rnd(-2, 2) : rnd(-16, 16), -230); r.userData = { sx: rnd(-1, 1), sy: rnd(-1, 1) }; r.visible = true; } }
   }
   // 展开时阵形大，容易被擦到；护卫阵形小，主炮蓄能则靠突击
   const wide = { open: 6.5, guard: 3.6, strike: 4.6 }[S.pos];
-  for (const r of View.rocks) if (r.visible) { r.position.z += flow * dt; r.rotation.x += r.userData.sx * dt; r.rotation.y += r.userData.sy * dt; const d = Math.hypot(r.position.x - sx, r.position.y - sy), z0 = r.position.z - flow * dt; r.userData.bad = d < r.scale.x + wide * .6; if (belt && z0 < 0 && r.position.z >= 0) { if (d < r.scale.x + 1.6) { hurt(9 + r.scale.x * 5, true); lose(46); View.boom(V3(r.position.x, r.position.y, 0), 0xffb080, 3); r.visible = false; } else if (d < r.scale.x + wide) { lose(12 + r.scale.x * 7); Snd.beep(170, .2, .1, 'triangle', 70); } } if (r.position.z > 24) r.visible = false; }
+  for (const r of View.rocks) if (r.visible) { r.position.z += flow * dt; r.position.x += (r.userData.vx || 0) * dt; r.position.y += (r.userData.vy || 0) * dt; r.rotation.x += r.userData.sx * dt; r.rotation.y += r.userData.sy * dt; const d = Math.hypot(r.position.x - sx, r.position.y - sy), z0 = r.position.z - flow * dt; r.userData.bad = d < r.scale.x + wide * .6; if (belt && z0 < 0 && r.position.z >= 0) { if (d < r.scale.x + 1.6) { hurt(9 + r.scale.x * 5, true); lose(46); View.boom(V3(r.position.x, r.position.y, 0), 0xffb080, 3); r.visible = false; } else if (d < r.scale.x + wide) { lose(12 + r.scale.x * 7); Snd.beep(170, .2, .1, 'triangle', 70); } } if (r.position.z > 24) r.visible = false; }
 
   if (View.guard.visible) { gT += dt; gz += (CORE.z - gz) * Math.min(1, dt * .8); View.guard.position.set(CORE.x + Math.sin(gT * .3) * .8, CORE.y + Math.sin(gT * .5) * .6, gz); View.guard.lookAt(0, 4, SHIP); View.eye(fight ? 0xff4a34 : S.scene === 'peace' ? 0xbff6ff : S.sus > 66 ? 0xff9a5c : 0xfff3dc); }
   if (S.mode === 'stand') {
-    S.sus = clamp(S.sus + { open: -3, guard: 1.3, strike: 6.5 }[S.pos] * dt, 0, 100);
-    if ((nag -= dt) < 0) { nag = 9; line(...(S.pos === 'strike' ? ['伊莎', '它在读我们的阵形。突击队形只会让它更紧张。'] : S.pos === 'guard' ? ['沈砚', '我们还缩成一团。在它眼里，这是准备挨打，也是准备动手。'] : !S.seen ? (S.seen = 1, ['伊莎', '看清了：它的炮口一直背对残骸。它不是在埋伏，是在守着拾光号。']) : ['凯德', '敌意在下降。我不喜欢这样敞着门，但确实有效。'])); }
+    S.sus = clamp(S.sus + ({ open: -3, guard: 1.3, strike: 6.5 }[S.pos] + R.calm()) * dt, 0, 100);
+    if ((nag -= dt) < 0) { nag = 9; line(...(S.pos === 'strike' ? ['伊莎', '它在读我们的阵形。突击队形只会让它更紧张。'] : S.pos === 'guard' ? ['沈砚', '我们还缩成一团。在它眼里，这是准备挨打，也是准备动手。'] : !S.saw ? (S.saw = 1, ['伊莎', '看清了：它的炮口一直背对残骸。它不是在埋伏，是在守着拾光号。']) : ['凯德', '敌意在下降。我不喜欢这样敞着门，但确实有效。'])); }
   }
-  if (fight) battle(dt); if (S.tuning) held = match() >= 92 ? held + dt : 0; V.tick(dt); Snd.tune(S.tuning, sig.f, me.f); Snd.engine(belt ? 5 : fight ? 4 : 2);
+  if (fight) battle(dt); if (S.tuning) held = match() >= 92 ? held + dt : 0; V.tick(dt); St.step(dt); Snd.tune(S.tuning, sig.f, me.f); Snd.engine(belt ? 5 : fight ? 4 : 2);
 }
 function battle(dt) {
   const kill = { open: .1, guard: .11, strike: .17 }[S.pos], take = { open: 1, guard: .55, strike: 1.1 }[S.pos], ship = { x: 0, y: 0, z: SHIP };
   for (const w of W) { let m = 21 * (.7 + .15 * S.pw.eng) * dt; while (m > 0 && w.path.length && w.n > 0) { const p = w.path[0], d = Math.hypot(p.x - w.x, p.z - w.z); w.y += (3 - w.y) * Math.min(1, dt); if (d > .01) w.yaw = Math.atan2(p.x - w.x, p.z - w.z); if (d <= m) { w.x = p.x; w.z = p.z; w.path.shift(); m -= d; } else { w.x += (p.x - w.x) / d * m; w.z += (p.z - w.z) / d * m; m = 0; } } w.hot = false; }
   if ((launch -= dt) <= 0) { const e = E.filter(e => e.n > 110 && !e.go).sort((a, b) => b.n - a.n)[0]; launch = 6; if (e) { e.go = true; const c = W.map((w, i) => [w.n > 0 ? dist(w, CORE) : 1e9, i]).sort((a, b) => a[0] - b[0])[0]; e.to = c[0] < 34 && Math.random() < .5 ? c[1] : 'ship'; Snd.foe(); } }
-  E.forEach((e, i) => { if (e.n <= 0) return; e.a += dt * .3; let t = e.go ? (e.to === 'ship' ? ship : W[e.to]) : { x: CORE.x + Math.cos(e.a) * 13, y: 4 + Math.sin(e.a * 2) * 4, z: CORE.z + Math.sin(e.a) * 13 }; if (e.go && t.n !== undefined && t.n <= 0) { e.to = 'ship'; t = ship; } const d = dist(t, e), m = Math.min(e.hot ? 3 * dt : 9.5 * dt, Math.max(0, d - (e.go ? 4 : 0))); if (d > .01) { e.x += (t.x - e.x) / d * m; e.y += ((t.y || 0) - e.y) / d * m; e.z += (t.z - e.z) / d * m; } e.hot = false; if (e.go && e.to === 'ship' && d < 10) { hurt(e.n * .034 * dt); e.n -= 16 * dt; e.hot = true; if (Math.random() < dt * 5) { View.bolt(V3(e.x + rnd(-4, 4), e.y + 2, e.z), V3(rnd(-1, 1), 0, SHIP), 0xff7a42, .2); View.kick(.06); } } });
+  E.forEach((e, i) => { if (e.n <= 0) return; e.a += dt * .3; let t = e.go ? (e.to === 'ship' ? ship : W[e.to]) : { x: CORE.x + Math.cos(e.a) * 13, y: 4 + Math.sin(e.a * 2) * 4, z: CORE.z + Math.sin(e.a) * 13 }; if (e.go && t.n !== undefined && t.n <= 0) { e.to = 'ship'; t = ship; } const d = dist(t, e), m = Math.min((e.hot ? 3 : 9.5) * R.drag(e) * dt, Math.max(0, d - (e.go ? 4 : 0))); if (d > .01) { e.x += (t.x - e.x) / d * m; e.y += ((t.y || 0) - e.y) / d * m; e.z += (t.z - e.z) / d * m; } e.hot = false; if (e.go && e.to === 'ship' && d < 10) { hurt(e.n * .034 * R.hit() * dt); e.n -= 16 * dt; e.hot = true; if (Math.random() < dt * 5) { View.bolt(V3(e.x + rnd(-4, 4), e.y + 2, e.z), V3(rnd(-1, 1), 0, SHIP), 0xff7a42, .2); View.kick(.06); } } });
   // 核心活着就会不断造出新的护卫机，所以只守不攻撑不久
   { const e = E.filter(e => !e.go || e.n <= 0).sort((a, b) => a.n - b.n)[0]; if (e && e.n < 300) { if (e.n <= 0) Object.assign(e, { n: 9, go: false, x: CORE.x, y: CORE.y, z: CORE.z }); e.n = Math.min(300, e.n + 26 * dt); } }
   for (const w of W) { if (w.n <= 0) continue; let near = 0; for (const e of E) if (e.n > 0 && dist(w, e) < 13) { const a = w.n, b = e.n; near += b; w.n -= b * .11 * take * dt; e.n -= a * kill * dt; w.hot = e.hot = true; if (Math.random() < dt * 9) { const f = V3(w.x + rnd(-5, 5), w.y + rnd(-3, 3), w.z + rnd(-5, 5)), t = V3(e.x + rnd(-5, 5), e.y + rnd(-3, 3), e.z + rnd(-5, 5)); Math.random() < .5 ? View.bolt(f, t, 0xd8f8ff, .16) : View.bolt(t, f, 0xff7a42, .16); } }
@@ -275,7 +283,7 @@ function battle(dt) {
 // 把规则里的编队交给画面
 function stage() {
   const f = S.mode === 'fight', O = View.own, F = View.foe, pe = S.scene === 'peace';
-  O.g.forEach((g, i) => { const w = W[i]; g.n = Math.round(w ? w.n : S.dr / 3); g.form = S.pos; if (f && w) { g.x = w.x; g.y = w.y; g.z = w.z; g.yaw = w.yaw; g.R = { open: 7.5, guard: 5, strike: 6 }[S.pos]; } else { g.x = sx; g.y = sy; g.z = sz + (S.pos === 'strike' ? -9 : 0); g.yaw = Math.PI; g.R = S.mode === 'belt' ? { open: 6.6, guard: 4.6, strike: 4.4 }[S.pos] : { open: 15, guard: 9, strike: 9 }[S.pos]; if (S.pos === 'strike') { g.x += (i - 1) * 7; g.z += i === 1 ? -5 : 0; } } });
+  O.g.forEach((g, i) => { const w = W[i]; g.n = Math.round(w ? w.n : S.dr * S.split[i]); g.form = S.pos; if (f && w) { g.x = w.x; g.y = w.y; g.z = w.z; g.yaw = w.yaw; g.R = { open: 7.5, guard: 5, strike: 6 }[S.pos]; } else { g.x = sx; g.y = sy; g.z = sz + (S.pos === 'strike' ? -9 : 0); g.yaw = Math.PI; g.R = S.mode === 'belt' ? { open: 6.6, guard: 4.6, strike: 4.4 }[S.pos] : { open: 15, guard: 9, strike: 9 }[S.pos]; if (S.pos === 'strike') { g.x += (i - 1) * 7; g.z += i === 1 ? -5 : 0; } } });
   F.g.forEach((g, i) => { const e = E[i]; if (!e) return; g.n = Math.round(e.n); if (f) { g.x = e.x; g.y = e.y; g.z = e.z; g.R = e.go ? 5.5 : 8; g.form = 'guard'; } else { g.x = CORE.x; g.y = CORE.y; g.z = gz; g.form = pe || S.sus < 30 ? 'open' : 'guard'; g.R = pe ? 21 : 13 + S.sus * .03 + i * 2.4 - (S.sus > 66 ? 4 : 0); } });
   View.flag.position.set(sx, sy, sz); View.flag.rotation.set((ty * RY - py) * .02, -(tx * RX - px) * (S.mode === 'belt' ? .022 : 0), -(tx * RX - px) * (S.mode === 'belt' ? .05 : 0));
 }
@@ -287,7 +295,7 @@ async function tune(quit) { if (!S.sigSet) { newSig(); S.sigSet = 1; } S.tuning 
 const arena = () => { View.wreck.visible = View.guard.visible = true; View.wreck.position.set(-36, 0, -66); View.foe.show(true); View.grid(1); S.cruise = false; S.trip = 1; };
 const G = {
   async start() {
-    save('start'); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面哪个席位亮了，就是那边在等您的命令，点它就行。能源在您右手边的屏上调。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); S.scene = 'contact';
+    save('start'); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面六个席位，点开就能直接指挥。哪个亮了，就是那边在等您的命令。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); S.scene = 'contact';
     Snd.key(); await say('伊莎', '很远的地方有个重复信号。不是自然产生的，它在喊话，而且每天都在变弱。'); goal('决定如何处理未知信号');
     const go = [{ t: '先解析信号', h: '花 1 天，弄清对方是谁', v: 0, st: 'signal' }, { t: '直接出发', h: '省时间，但一无所知', v: 1, st: 'nav' }], c = await ask([...go, { t: '上报，继续巡航', h: '按章办事', v: 2, st: 'xo' }]);
     if (c === 0) return G.signal(); if (c === 1) { await say('沈砚', '明白。希望您的直觉是对的。'); V.begin(); return G.map(); }
@@ -309,7 +317,7 @@ const G = {
   async guard() {
     save('guard'); arena(); View.guard.visible = false; View.foe.show(false); goal('接近拾光号'); shot('stand'); View.home(); await say('伊莎', '看到拾光号了。舰首断开，生活舱还亮着灯。');
     gz = -130; S.sus = S.scouted === true ? 45 : 55; S.mode = 'idle'; field(); View.guard.visible = true; View.foe.show(true); View.foe.snap(); if (S.pos === 'open') posture('guard', true); Snd.beep(70, 1.6, .3, 'sine', 45);
-    await say('凯德', S.scouted === true ? '静默目标动了，一千二百架护卫机，挡在我们和残骸之间！' : '残骸后面出来一群！一千二百架，没有识别码！'); await say('凯德', '建议切突击阵形，先发制人。'); await say('伊莎', '等等。它没有开火，只是在看我们。'); if (S.flags.qinghe) { S.sus -= 12; await say('沈砚', '“青禾”的轮机员想说句话：他父亲就在拾光号上，说船上那台机器只怕一件事，就是黑。把灯打开。'); }
+    await say('凯德', S.scouted === true ? '静默目标动了，一千二百架护卫机，挡在我们和残骸之间！' : '残骸后面出来一群！一千二百架，没有识别码！'); await say('凯德', '建议切突击阵形，先发制人。'); await say('伊莎', '等等。它没有开火，只是在看我们。'); if (S.flags.qinghe) { S.sus -= 12; await say('沈砚', '“青禾”的轮机员想说句话：他父亲就在拾光号上，说船上那台机器只怕一件事，就是黑。把灯打开。'); } if (S.flags.letter) { S.sus -= 8; await say('伊莎', '我把那封没寄到的信放给它听了。它的炮口，好像低了一点。'); }
     S.mode = 'stand'; nag = 5; goal('它在读你的阵形'); let act = '', tuned = false;
     const menu = () => setOrders([S.key === 2 ? { t: '发送口令', h: '用信号里的三个音应答', st: 'signal', f: () => act = 'key' } : tuned ? { t: '正在解析', h: '在看板上拖动，对齐两层波', st: 'signal', f() { }, live: () => ({ off: true, pct: match() }) } : { t: '当场重解信号', h: '它似乎在等一句应答', st: 'signal', f: async () => { tuned = true; menu(); const m = await tune(() => S.mode !== 'stand'); if (S.mode !== 'stand') return; if (m === 100) { S.key = 2; Snd.key(); line('伊莎', '分离出来了！三个音的口令，随时可以发送。'); menu(); } } }, { t: '全队展开，亮灯', h: '让它看清楚我们是谁', st: 'xo', f: () => { S.path.push('全队展开'); posture('open'); line('沈砚', '全队展开，舷灯全亮。'); nag = 6; }, live: () => ({ off: S.pos === 'open' }) }, { t: '抢先开火', h: '不给它机会', st: 'tactical', f: () => act = 'fire' }]);
     menu(); await until(() => act || S.sus <= 0 || S.sus >= 100); setOrders([]);
@@ -347,10 +355,12 @@ function end(id) {
     $('end').hidden = false; $('again').onclick = () => { reset(); G.start(); }; $('again').focus({ preventScroll: true });
   }, 1400);
 }
-function reset() { story = 0; waits = []; V.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
+function reset() { story = 0; waits = []; V.reset(); St.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
 const fleet = v => { View.own.show(v); View.flag.visible = v; if (!v) View.home(); };
-V = makeVoyage({ get S() { return S; }, get T() { return T; }, get G() { return G; }, ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd, give, tune, posture, hurt, lose, shot, save, fleet, end });
-C = makeConsoles({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, ICE, GOLD, HOT, WHT, al, label, Snd, line, clamp, give, fire }); S = fresh();
+St = makeStations({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, get ST() { return C.ST; }, get wings() { return W; }, get foes() { return E; }, get pos() { return [sx, sy]; }, get paused() { return paused; }, WHO, ICE, GOLD, HOT, WHT, al, label, stroke, gleam, Snd, line, clamp, give, power: i => C.power(i), refresh: () => V.refresh(), probe: () => V.probe(), canProbe: () => V.canProbe(), sense: () => V.sense(), jam, wingsGo });
+R = St.rate;
+V = makeVoyage({ rate: R, get orders() { return orders; }, get S() { return S; }, get T() { return T; }, get G() { return G; }, ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd, give, tune, posture, hurt, lose, shot, save, fleet, end });
+C = makeConsoles({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, ICE, GOLD, HOT, WHT, al, label, Snd, line, clamp, give, fire, panel: k => St.show(k), get open() { return St.open; } }); S = fresh();
 let booting = false;
 async function boot() {
   if (started || booting) return; booting = true; Snd.init(); $('m').classList.add('boot'); View.stage(0); View.light(.02); await wait(.7); await Promise.race([View.ready, new Promise(r => setTimeout(r, 15000))]);
@@ -401,7 +411,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (c.startsWith('Arrow')) { keys[c] = 1; e.preventDefault(); return; }
   if (c === 'KeyP') return pause(); if (c === 'KeyM') return $('mute').click(); if (c === 'KeyN') return $('music').click(); if (!started || paused || !$('end').hidden) return;
   if (c === 'Space' && (S.mode === 'belt' || S.mode === 'fight')) { e.preventDefault(); fire(); return; } if (c === 'Enter' && e.target.tagName !== 'BUTTON') { skip = true; return; }
-  if (e.repeat) return; const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && S.mode === 'fight') return pick(i); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
+  if (e.repeat) return; if (c === 'Escape' && St.open) return St.show(''); if (c === 'BracketLeft' || c === 'BracketRight' || c === 'KeyF') return St.next(c === 'BracketLeft' ? -1 : 1); const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && S.mode === 'fight') return pick(i); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
 });
 addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 
@@ -409,19 +419,20 @@ addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur
 let last = 0, tick = 1; const put = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 function step(dt) {
   if (paused) return; if (drag?.path && S.mode === 'fight') dt *= .35;   // 划线时战场放慢
+  else if (St.open && (S.mode === 'fight' || S.mode === 'belt')) dt *= .4;   // 看面板时也放慢
   T += dt; const k = dt * 1.8, X = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), Y = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
   if (X || Y) { if (V.keys(X, Y, dt)) { } else if (S.tuning) { me.f = clamp(me.f + X * dt * 1.2, 1, 9); me.a = clamp(me.a + Y * dt * .25, .1, 1.1); } else if (S.mode === 'belt') { tx = clamp(tx + X * k, -1, 1); ty = clamp(ty + Y * k, -1, 1); } else if (!V.on()) View.orbit(X * dt * .8, Y * dt * .6); }
   if (started) { sim(dt); View.move(dt); } for (const w of waits.slice()) if (w.f()) { const i = waits.indexOf(w); if (i >= 0) { waits.splice(i, 1); w.r(); } } return dt;
 }
 function paint(dt) {
-  stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); if (started) Music.sync(S); } drawHud(); C.tick(dt, started && !paused && $('end').hidden); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
+  stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); if (started) Music.sync(S); } drawHud(); C.tick(dt, started && !paused && $('end').hidden); St.tick(dt); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
   for (const [k, v] of [['hull', S.hull / 100], ['shield', S.shield / 100], ['dr', S.dr / 1200]]) $('b-' + k).style.transform = `scaleX(${v})`;
   if (S.mode === 'fight') document.querySelectorAll('#wings button').forEach((b, i) => { b.setAttribute('aria-pressed', i === sel); const n = Math.round(W[i].n), t = b.firstChild, d = Math.ceil(n / 20); if (t.textContent !== String(n)) t.textContent = n; if (b.dataset.d !== String(d)) { b.dataset.d = d; b.lastChild.innerHTML = Array.from({ length: d }, (_, j) => `<rect x="${j * 6.4}" y="0" width="3.6" height="10"/>`).join(''); } });
   for (const o of orders) if (o.live) { const l = o.live(); o.b.disabled = !!l.off; o.m.style.width = (l.pct || 0) + '%'; }
 }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const d = step(dt); paint(d || (paused ? 0 : dt)); requestAnimationFrame(loop); }
 View.own.g.forEach((g, i) => { g.R = 15; }); View.own.show(true); View.own.snap(); View.cam(-8, 0, 0, 50, .12); View.cut(); posture('open', true); View.stage(4); View.light(.8, true); View.planet(18, 6, -160, 1.05); View.cut(); requestAnimationFrame(loop);
-window.bridge = { V, C, G, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
+window.bridge = { V, C, G, St, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
 
 // 页面更新后从最近的场景继续
 const resume = d => { const n = d?.S?.scene === 'contact' ? 'start' : d?.S?.scene; if (!n || started || booting || !G[n]) return; started = true; $('m').className = 'live'; S = Object.assign(fresh(), d.S); S.pos = PN[S.pos] ? S.pos : 'open'; S.sigSet = 0; View.stage(4); posture(S.pos, true); sz = ['guard', 'fight', 'peace'].includes(n) ? SHIP : 0; if (n === 'fight' || n === 'peace') field(); G[n](); };
