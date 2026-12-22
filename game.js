@@ -16,7 +16,7 @@ const Snd = (() => {
   const init = () => {
     if (c) { c.resume(); return; }
     try { c = new (window.AudioContext || webkitAudioContext)(); } catch (e) { return; }
-    out = c.createGain(); out.gain.value = muted ? 0 : .5; out.connect(c.destination);
+    out = c.createGain(); out.gain.value = muted ? 0 : .5; const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15; out.connect(lim).connect(c.destination);
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const s = c.createBufferSource(); s.buffer = noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 130; hum = c.createGain(); hum.gain.value = .32; s.connect(f).connect(hum).connect(out); s.start();
     for (const q of [55, 82.6]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = q; g.gain.value = .035; o.connect(g).connect(out); o.start(); }
@@ -25,15 +25,50 @@ const Snd = (() => {
   const beep = (f, d = .09, v = .12, type = 'sine', to = f, at = 0) => { if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .02); };
   const burst = (d, v, f) => { if (!c) return; const t = c.currentTime, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; q.type = 'lowpass'; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(60, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(q).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d); };
   return {
-    init, beep, tick: () => beep(1300, .04, .05), ok: () => { beep(660, .1); beep(990, .16, .12, 'sine', 990, .09); }, talk: () => beep(880, .05, .04, 'triangle'),
+    init, beep, bus: () => out, tick: () => beep(1300, .04, .05), ok: () => { beep(660, .1); beep(990, .16, .12, 'sine', 990, .09); }, talk: () => beep(880, .05, .04, 'triangle'),
     fire: () => { beep(900, .35, .16, 'sawtooth', 110); burst(.3, .2, 2400); }, hit: () => { burst(.9, .8, 900); beep(90, .5, .3, 'sine', 35); }, foe: () => beep(260, .5, .14, 'sawtooth', 700),
     alarm: () => { beep(520, .42, .12, 'square', 760); }, on: () => { beep(110, .7, .2, 'sine', 330); },
     key: () => [523, 784, 659].forEach((f, i) => beep(f, .45, .14, 'triangle', f, i * .32)),
     tune: (on, a, b) => { if (!c) return; tg.gain.setTargetAtTime(on ? .05 : 0, c.currentTime, .08); tone[0].frequency.setTargetAtTime(180 + a * 45, c.currentTime, .03); tone[1].frequency.setTargetAtTime(180 + b * 45, c.currentTime, .03); },
     engine: v => { if (c) hum.gain.setTargetAtTime(.22 + v * .06, c.currentTime, .4); },
+    hold: on => { if (c) on ? c.suspend() : c.resume(); },
     mute: () => { muted = !muted; if (c) out.gain.setTargetAtTime(muted ? 0 : .5, c.currentTime, .05); return muted; }
   };
 })();
+
+/* ---------- 配乐：按剧情换曲，按阵形叠层。每首三层同步循环，文件前后各多录 0.25 秒，循环点落在里面 ---------- */
+const Music = (() => {
+  const SEC = { resonance: 64, countersign: 58.1818, silent: 57.6, wangshu: 53.3333 }, PRE = .25, LEVEL = 1.7;
+  const BY = { start: 'resonance', contact: 'resonance', route: 'resonance', detour: 'resonance', belt: 'resonance', signal: 'countersign', guard: 'silent', fight: 'wangshu', peace: 'countersign' };
+  const FIN = { keeper: 'countersign', win: 'countersign', leave: 'silent', lost: 'silent', pass: 'resonance' };
+  const NEXT = { start: 'countersign', contact: 'countersign', signal: 'resonance', route: 'silent', detour: 'silent', belt: 'silent', guard: 'wangshu', fight: 'countersign' };
+  const MIX = { open: [1, 0, 0], guard: [.85, 1, 0], strike: [.55, .8, 1] };
+  const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1;
+  // 压缩文件留在内存里，解码后的声音只保留当前和下一首，手机上不至于撑爆内存
+  const bytes = k => raw[k] ||= Promise.all(['open', 'guard', 'strike'].map(n => fetch(`music/out/${k}-${n}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }))).catch(() => { setTimeout(() => delete raw[k], 8000); return null; });
+  const decode = (c, k) => pcm[k] ||= bytes(k).then(a => a && Promise.all(a.map(b => c.decodeAudioData(b.slice(0))))).catch(() => null).then(b => { if (!b) setTimeout(() => delete pcm[k], 8000); return b; });
+  const drop = (t, f) => { if (!live) return; live.g.gain.cancelScheduledValues(t); live.g.gain.setTargetAtTime(0, t, f / 3); live.src.forEach(s => s.stop(t + f * 2)); live = null; };
+  async function swap(c, k, fast) {
+    busy = true; const b = await decode(c, k); busy = false; if (!b || k !== want) return;
+    const t = c.currentTime + .05, g = c.createGain(), L = MIX[layer] || MIX.open; drop(t, fast ? 1 : 3); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (fast ? .15 : 1.6)); g.connect(bus);
+    const parts = b.map((_, i) => { const p = c.createGain(); p.gain.value = L[i]; p.connect(g); return p; });
+    const src = b.map((q, i) => { const s = c.createBufferSource(); s.buffer = q; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + SEC[k]; s.connect(parts[i]); s.start(t, PRE); return s; });
+    live = { k, g, parts, src }; for (const q in pcm) if (q !== k && q !== next) delete pcm[q];
+  }
+  return {
+    preload: () => bytes('resonance'),
+    sync(S) {
+      const out = Snd.bus(); if (!out) return; const c = out.context; if (c.state !== 'running') return;
+      if (!bus) { bus = c.createGain(); bus.gain.value = 0; bus.connect(out); }
+      const lv = !on ? 0 : S.tuning ? LEVEL * .4 : LEVEL; if (lv !== level) { level = lv; bus.gain.setTargetAtTime(lv, c.currentTime, .4); } if (!on && !live) return;
+      want = S.done ? FIN[S.fin] : BY[S.scene] || 'resonance'; next = S.done ? 'resonance' : NEXT[S.scene] || '';
+      const p = S.done ? 'open' : S.pos; if (p !== layer) { layer = p; if (live) live.parts.forEach((g, i) => { const v = MIX[p][i]; g.gain.setTargetAtTime(v, c.currentTime, v > g.gain.value ? .35 : .9); }); }
+      if (live?.k !== want) { if (!busy) swap(c, want, S.scene === 'fight' && !S.done); } else if (next && !busy) decode(c, next);
+    },
+    toggle: () => on = !on, get now() { return live && { k: live.k, layer, level, parts: live.parts.map(g => +g.gain.value.toFixed(2)), cached: Object.keys(pcm) }; }
+  };
+})();
+Music.preload();
 
 /* ---------- 剧本用的小工具：时间跟着游戏走，暂停时一起停 ---------- */
 let waits = [], skip = false;
@@ -309,7 +344,7 @@ const G = {
 };
 const ENDS = { keeper: '守灯人', win: '沉默的胜利', leave: '未解的问题', lost: '第二个信号', pass: '按章办事' };
 function end(id) {
-  S.done = true;   S.mode = 'idle'; S.tuning = false; setOrders([]); goal(''); $('log').replaceChildren(); $('wings').hidden = true; const run = waits; let got = []; try { got = JSON.parse(localStorage.getItem('wangshu-ends') || '[]'); if (!got.includes(id)) got.push(id); localStorage.setItem('wangshu-ends', JSON.stringify(got)); } catch (e) { got = [id]; }
+  S.done = true; S.fin = id; S.mode = 'idle'; S.tuning = false; setOrders([]); goal(''); $('log').replaceChildren(); $('wings').hidden = true; const run = waits; let got = []; try { got = JSON.parse(localStorage.getItem('wangshu-ends') || '[]'); if (!got.includes(id)) got.push(id); localStorage.setItem('wangshu-ends', JSON.stringify(got)); } catch (e) { got = [id]; }
   const txt = {
     keeper: [`我们把拾光号的 ${S.pods} 名船员接上了船。其中一位醒来后，第一句话问的是那台维护机。`, ['它现在站在我们的机库里，每隔一小时去看一眼冷冻舱。没有人叫它这么做。', '它关机前把舷灯调到最亮。我让全舰熄灯一分钟。', '离开时，碎石带里亮着一盏灯。此后经过这里的船，都会在航图上看到它。'][S.fate || 0]],
     win: [`我们救回了 ${S.pods} 人。战术上无可挑剔。`, '那台机器守了他们四十一年，最后倒在来救他们的人手里。报告里我写了“威胁已清除”，然后又把这一行划掉了。'], leave: ['望舒号完好，全员平安。我把坐标交给了总部。', '它没有追我们，只是退回残骸旁边。我一直在想，它到底在等我说什么。'],
@@ -334,8 +369,11 @@ async function boot() {
 $('go').onclick = boot; $('log').onclick = () => skip = true;
 $('pos').onclick = e => { const b = e.target.closest('button'); if (b && started && b.dataset.p !== S.pos) posture(b.dataset.p); };
 $('wings').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.w); };
-const pause = () => { if (!started) return; paused = !paused; $('pause').textContent = paused ? '继续' : '暂停'; Snd.tune(false, 1, 1); };
+const pause = () => { if (!started) return; paused = !paused; $('pause').textContent = paused ? '继续' : '暂停'; Snd.tune(false, 1, 1); Snd.hold(paused); };
+addEventListener('visibilitychange', () => { if (!paused) Snd.hold(document.hidden); });
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (started && !Snd.bus()) Snd.init(); }, true);   // 页面更新后直接续玩时，等第一次操作再出声
 $('pause').onclick = pause; $('mute').onclick = () => $('mute').textContent = Snd.mute() ? '开声音' : '静音';
+$('music').onclick = () => $('music').textContent = Music.toggle() ? '关配乐' : '开配乐';
 $('full').onclick = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen(); p && p.catch(() => { $('full').hidden = true; }); } catch (e) { $('full').hidden = true; } };
 const H = $('gl'), touch = new Map(); let pinch = 0;
 // 原始像素用于拖动手感，看板坐标用于瞄准和划线
@@ -367,7 +405,7 @@ H.addEventListener('wheel', e => { e.preventDefault(); if (started) View.zoom(Ma
 const keys = {};
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (c.startsWith('Arrow')) { keys[c] = 1; e.preventDefault(); return; }
-  if (c === 'KeyP') return pause(); if (c === 'KeyM') return $('mute').click(); if (!started || paused || !$('end').hidden) return;
+  if (c === 'KeyP') return pause(); if (c === 'KeyM') return $('mute').click(); if (c === 'KeyN') return $('music').click(); if (!started || paused || !$('end').hidden) return;
   if (c === 'Space' && (S.mode === 'belt' || S.mode === 'fight')) { e.preventDefault(); fire(); return; } if (c === 'Enter' && e.target.tagName !== 'BUTTON') { skip = true; return; }
   if (e.repeat) return; const n = /^(?:Digit|Numpad)([1-3])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && S.mode === 'fight') return pick(i); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
 });
@@ -382,14 +420,14 @@ function step(dt) {
   if (started) { sim(dt); View.move(dt); } for (const w of waits.slice()) if (w.f()) { const i = waits.indexOf(w); if (i >= 0) { waits.splice(i, 1); w.r(); } } return dt;
 }
 function paint(dt) {
-  stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); } drawHud(); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
+  stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); if (started) Music.sync(S); } drawHud(); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
   for (const [k, v] of [['hull', S.hull / 100], ['shield', S.shield / 100], ['dr', S.dr / 1200]]) $('b-' + k).style.transform = `scaleX(${v})`;
   if (S.mode === 'fight') document.querySelectorAll('#wings button').forEach((b, i) => { b.setAttribute('aria-pressed', i === sel); const n = Math.round(W[i].n), t = b.firstChild, d = Math.ceil(n / 20); if (t.textContent !== String(n)) t.textContent = n; if (b.dataset.d !== String(d)) { b.dataset.d = d; b.lastChild.innerHTML = Array.from({ length: d }, (_, j) => `<rect x="${j * 6.4}" y="0" width="3.6" height="10"/>`).join(''); } });
   for (const o of orders) if (o.live) { const l = o.live(); o.b.disabled = !!l.off; o.m.style.width = (l.pct || 0) + '%'; }
 }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const d = step(dt); paint(d || (paused ? 0 : dt)); requestAnimationFrame(loop); }
 View.own.g.forEach((g, i) => { g.R = 15; }); View.own.show(true); View.own.snap(); View.cam(-8, 0, 0, 50, .12); View.cut(); posture('open', true); View.stage(4); View.light(.8, true); View.planet(18, 6, -160, 1.05); View.cut(); requestAnimationFrame(loop);
-window.bridge = { get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
+window.bridge = { get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
 
 // 页面更新后从最近的场景继续
 const resume = d => { const n = d?.S?.scene === 'contact' ? 'start' : d?.S?.scene; if (!n || started || booting || !G[n]) return; started = true; $('m').className = 'live'; S = Object.assign(fresh(), d.S); S.pos = PN[S.pos] ? S.pos : 'open'; S.sigSet = 0; View.stage(4); posture(S.pos, true); sz = ['guard', 'fight', 'peace'].includes(n) ? SHIP : 0; if (n === 'fight' || n === 'peace') field(); G[n](); };
