@@ -4,7 +4,7 @@ const $ = i => document.getElementById(i), root = document.documentElement, clam
 
 /* ---------- 状态 ---------- */
 const fresh = () => ({ scene: 'start', mode: 'idle', pos: 'open', hull: 100, shield: 100, charge: 0, dr: 1200, key: 0, scouted: false, pods: 23, route: '', trip: 0, sus: 45, foe: 100, prog: 0, hits: 0, path: [], fought: false, tuning: false, pw: { shield: 2, gun: 2, eng: 2 }, ...V?.fresh(), ...St?.fresh() });
-let V = null, C = null, St = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
+let V = null, C = null, St = null, P = null, S = fresh(), tx = 0, ty = 0, px = 0, py = 0, sx = 0, sy = 0, sz = 0, flow = 14, paused = false, started = false, T = 0, mx = 0, my = 0;
 const RX = 15, RY = 7.5, SHIP = 38, CORE = { x: 0, y: 4, z: -36 };   // 编队可横移的范围；对峙时舰与守卫的位置
 const WN = ['苍鹭', '游隼', '夜鸦'], WK = ['Q', 'W', 'E'];
 let W = [], E = [], sel = 0;
@@ -44,14 +44,14 @@ const Music = (() => {
   const FIN = { keeper: 'countersign', win: 'countersign', leave: 'silent', lost: 'silent', pass: 'resonance' };
   const NEXT = { start: 'countersign', contact: 'countersign', signal: 'resonance', map: 'silent', enc: 'resonance', route: 'silent', detour: 'silent', belt: 'silent', guard: 'wangshu', fight: 'countersign' };
   const MIX = { open: [1, 0, 0], guard: [.85, 1, 0], strike: [.55, .8, 1] };
-  const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1, room = null, keep = null, again = false;   // room：音乐室点的曲子；keep：进音乐室前航程里放到哪
+  const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1, room = null, keep = null, again = false, mem = {};   // room：音乐室点的曲子；keep：进音乐室前航程里放到哪
   // 压缩文件留在内存里，解码后的声音只保留当前和下一首，手机上不至于撑爆内存
   const bytes = k => raw[k] ||= Promise.all(['open', 'guard', 'strike'].map(n => fetch(`music/out/${k}-${n}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }))).catch(() => { setTimeout(() => delete raw[k], 8000); return null; });
   const decode = (c, k) => pcm[k] ||= bytes(k).then(a => a && Promise.all(a.map(b => c.decodeAudioData(b.slice(0))))).catch(() => null).then(b => { if (!b) setTimeout(() => delete pcm[k], 8000); return b; });
   const drop = (t, f) => { if (!live) return; live.g.gain.cancelScheduledValues(t); live.g.gain.setTargetAtTime(0, t, f / 3); live.src.forEach(s => s.stop(t + f * 2)); live = null; };
   const at = () => live ? Math.max(0, live.g.context.currentTime - live.t + live.from) % SEC[live.k] : 0;
   async function swap(c, k, fast) {
-    busy = true; const b = await decode(c, k); busy = false; if (!b || k !== want) return; const from = room ? room.at : keep?.k === k ? keep.at : 0; if (room) room.at = 0; else keep = null;
+    busy = true; const b = await decode(c, k); busy = false; if (!b || k !== want) return; const from = room ? room.at : keep?.k === k ? keep.at : S.scene === 'fight' && !S.done ? mem[k] || 0 : 0; if (live && !room) mem[live.k] = at(); if (room) room.at = 0; else keep = null;
     const t = c.currentTime + .05, g = c.createGain(), L = MIX[layer] || MIX.open; drop(t, fast ? 1 : 3); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (fast ? .15 : 1.6)); g.connect(bus);
     const parts = b.map((_, i) => { const p = c.createGain(); p.gain.value = L[i]; p.connect(g); return p; });
     const src = b.map((q, i) => { const s = c.createBufferSource(); s.buffer = q; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + SEC[k]; s.connect(parts[i]); s.start(t, PRE + from); return s; });
@@ -63,7 +63,7 @@ const Music = (() => {
       const out = Snd.bus(); if (!out) return; const c = out.context; if (c.state !== 'running') return;
       if (!bus) { bus = c.createGain(); bus.gain.value = 0; bus.connect(out); }
       const lv = room ? 2.5 : !on ? 0 : S.tuning ? LEVEL * .4 : LEVEL; if (lv !== level) { level = lv; bus.gain.setTargetAtTime(lv, c.currentTime, .4); } if (!on && !live && !room) return;
-      want = S.done ? FIN[S.fin] : BY[S.scene] || 'resonance'; next = S.done ? 'resonance' : NEXT[S.scene] || ''; if (room) { want = room.k; next = keep?.k || ''; }
+      want = S.done ? FIN[S.fin] : BY[S.scene] || 'resonance'; next = S.done ? 'resonance' : NEXT[S.scene] || ''; if (S.mode === 'plan') { want = 'silent'; next = 'wangshu'; } else if (P.phase === 'run') next = 'silent'; if (room) { want = room.k; next = keep?.k || ''; }
       const p = room ? room.p : S.done ? 'open' : S.pos; if (p !== layer) { layer = p; if (live) live.parts.forEach((g, i) => { const v = MIX[p][i]; g.gain.setTargetAtTime(v, c.currentTime, v > g.gain.value ? .35 : .9); }); }
       if (live?.k !== want || again) { if (!busy) { again = false; swap(c, want, room || S.scene === 'fight' && !S.done); } } else if (next && !busy) decode(c, next);
     },
@@ -102,12 +102,14 @@ $('pos').innerHTML = Object.keys(PN).map(k => `<button data-p="${k}"><svg viewBo
 function posture(p, quiet) {
   S.pos = p; root.dataset.pos = p; document.querySelectorAll('#pos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
   View.light({ open: 1, guard: .78, strike: .62 }[p]); View.mood(p); View.own.tint({ open: 0x9be0ff, guard: 0x7fd0f8, strike: 0x9adcff }[p]);
-  if (quiet) return; if (p === 'strike') Snd.alarm(); else if (p === 'guard') Snd.beep(440, .3, .1, 'triangle'); else Snd.on();
+  if (S.mode === 'plan') still(); if (quiet) return; if (p === 'strike') Snd.alarm(); else if (p === 'guard') Snd.beep(440, .3, .1, 'triangle'); else Snd.on();
   if (S.scene === 'enc') { if (!S.tuning && !V.tool) line('沈砚', { open: '展开。能多查一样，不过遇袭时会伤得更重。', guard: '收拢。遇袭时最安全，来得及查两样。', strike: '突击阵形。随时能打，但只来得及查一样。' }[p]); return; }
   if (S.mode === 'idle' && !S.tuning) line('沈砚', { open: '全队展开，亮灯。', guard: '收拢，护住望舒号。', strike: '突击阵形。灯光压暗，武器解锁。' }[p]);
 }
+// 推演时全舰压暗、偏冷，只有看板亮着
+function still() { root.dataset.pos = 'guard'; View.light(.4); View.mood('guard'); }
 $('wings').innerHTML = WN.map((n, i) => `<button data-w="${i}"><b>400</b><em>${n}</em><svg viewBox="0 0 132 10" aria-hidden="true"></svg></button>`).join('');
-const pick = i => { if (W[i]?.n > 0) { sel = i; Snd.tick(); } };
+const pick = i => { if (S.mode === 'plan') return P.choose(i); if (W[i]?.n > 0) { sel = i; Snd.tick(); } };
 
 /* ---------- 画线工具：全部使用看板坐标 1440 × 417.6 ---------- */
 const BW = View.BW, BH = View.BH, FONT = '"Barlow Condensed","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
@@ -138,7 +140,7 @@ const side = document.createElement('canvas'); side.width = BW * 2; side.height 
 const NODES = [[.06, '收到信号'], [.27, '第一站'], [.5, '穿过碎石带'], [.72, '守卫应答'], [.93, '返航']];
 const at = () => S.done ? 1 : ({ start: .02, contact: .06, signal: .1, map: .12 + .13 * (S.seen.length - 1), enc: .12 + .13 * (S.seen.length - 1), belt: .38 + .12 * S.prog, detour: .46, guard: S.mode === 'stand' ? .64 : .55, fight: .72, peace: .84 }[S.scene] ?? .02);
 function drawSide() {
-  const g = side.getContext('2d'), K = View.K, nar = View.narrow, [x0, x1] = View.area(), fight = S.mode === 'fight', strike = S.pos === 'strike', C = strike ? GOLD : ICE;
+  const g = side.getContext('2d'), K = View.K, nar = View.narrow, [x0, x1] = View.area(), fight = war(), strike = S.pos === 'strike' && S.mode !== 'plan', C = strike ? GOLD : ICE;
   g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, BW, BH);
   if (!nar) for (const [a, b] of [[0, x0 + 40], [BW, x1 - 40]]) { const q = g.createLinearGradient(a, 0, b, 0); q.addColorStop(0, 'rgba(0,6,14,.78)'); q.addColorStop(.72, 'rgba(0,6,14,.6)'); q.addColorStop(1, 'rgba(0,6,14,0)'); g.fillStyle = q; g.fillRect(Math.min(a, b), 0, Math.abs(b - a), BH); }
   g.globalCompositeOperation = 'lighter';
@@ -160,12 +162,12 @@ function drawSide() {
     const y = top + 12 + row * (i + .75), bx = lx + 62 * K, bw = lw - 62 * K - 42 * K; label(g, n, lx, y, 13.5 * K, WHT, .88); const N = 36; for (let j = 0; j < N; j++) { g.fillStyle = al(c, j / N < v ? .85 : .13); g.fillRect(bx + j * bw / N, y - 9 * K, bw / N * .6, 10 * K); } label(g, n === '剩余时间' ? Math.max(0, S.days) + ' 天' : n === '无人机' ? String(S.dr) : Math.round(v * 100) + '%', lx + lw, y + .5, 15.5 * K, c, 1, 'right', 600); });
   { const y = top + 12 + row * 5.1 + 16 * K, hB = ty - 22, h0 = y + 8, d = Math.max(1.6, (hB - h0) * .032), amp = Math.max(14, hB - h0 - d * 14 - 8), near = .35 + .65 * (S.trip || 0); head('航道重力剖面', lx, y, lw); for (let l = 0; l < 15; l++) { g.strokeStyle = al(l < 2 ? WHT : ICE, .9 - l * .052); g.lineWidth = .8; g.beginPath(); for (let i = 0; i <= 70; i++) { const u = i / 70, z = (Math.exp(-Math.pow((u - .6 + l * .012) / .13, 2)) * (1 - l * .045) * near + Math.exp(-Math.pow((u - .22) / .06, 2)) * (.24 + Math.sin(l + T * .4) * .07) + Math.sin(u * 40 + l * 1.7 + T) * .018) * amp, X = lx + l * 2 + u * (lw - 30), Y = hB - d * 14 + l * d - z; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke(); } }
   // 右栏：俯视图
-  const rx = x1 + 35, rw = BW - 27 - rx, arena = View.guard.visible, mid = top + (ty - 18 - top) * .56; head(arena ? '战场俯视' : '“霁”星域', rx, top, rw, arena && S.scene !== 'peace' ? HOT : ICE, arena ? fight ? '交战' : S.mode === 'stand' ? '对峙' : '静止' : S.mode === 'belt' ? Math.round(S.prog * 100) + '%' : '巡航');
+  const rx = x1 + 35, rw = BW - 27 - rx, arena = View.guard.visible, mid = top + (ty - 18 - top) * .56; head(arena ? '战场俯视' : '“霁”星域', rx, top, rw, arena && S.scene !== 'peace' ? HOT : ICE, arena ? S.mode === 'plan' ? '时间静止' : fight ? '交战' : S.mode === 'stand' ? '对峙' : '静止' : S.mode === 'belt' ? Math.round(S.prog * 100) + '%' : '巡航');
   { const cx = rx + rw / 2, h0 = top + 12, h1 = mid - 16 * K, cy = (h0 + h1) / 2, H2 = (h1 - h0) / 2, blob = (p, n, c, X, Y) => { g.fillStyle = al(c, .95); for (let i = 0; i < n / 25; i++) g.fillRect(X(p) + Math.cos(i * 2.4) * Math.sqrt(i) * 2.6, Y(p) + Math.sin(i * 2.4) * Math.sqrt(i) * 1.8, 1.8, 1.8); }, ell = (x, y, a, b, c, o) => { g.strokeStyle = al(c, o); g.lineWidth = .7; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, TAU); g.stroke(); };
     if (arena) { const k = H2 / 62, X = p => cx + p.x * k * 1.7, Y = p => cy + (p.z + 4) * k; for (const r of [.35, .68, 1]) ell(cx, cy, r * H2 * 1.8, r * H2, ICE, .28); const c = S.scene === 'peace' ? ICE : HOT; gleam(g, X(CORE), Y(CORE), 9, c); bracket(g, X(CORE), Y(CORE), 6, c); g.strokeStyle = al(GOLD, .9); g.lineWidth = 1; g.strokeRect(X({ x: -44 }), Y({ z: -52 }), 15, 3.4); if (S.scene === 'fight') { for (const e of E) if (e.n > 0) blob(e, e.n, HOT, X, Y); W.forEach((q, j) => q.n > 0 && blob(q, q.n, j === sel ? WHT : ICE, X, Y)); } const sY = Y({ z: SHIP }); g.fillStyle = al(WHT, 1); g.beginPath(); g.moveTo(cx, sY - 5); g.lineTo(cx + 3.4, sY + 4); g.lineTo(cx - 3.4, sY + 4); g.fill(); }
     else { const px = cx + rw * .1, r = H2 * .34; g.fillStyle = al(GOLD, .5); g.beginPath(); g.arc(px, cy, r, 0, TAU); g.fill(); ell(px, cy, r, r, GOLD, .9); ell(px, cy, r * 2.1, r * .8, GOLD, .5); ell(px, cy, r * 2.5, r * .95, GOLD, .35); g.fillStyle = al(ICE, .6); for (let i = 0; i < 110; i++) { const a = i * 2.399, q = 3.1 + (i * 37 % 26) * .03; g.fillRect(px + Math.cos(a) * r * q * 1.05, cy + Math.sin(a) * r * q * .42 * 2, 1, 1); } const a = [rx + 14, cy + H2 * .72], b = [px - r * 2.4, cy - H2 * .42], t = S.route ? S.trip : 0; if (S.scene !== 'start') { stroke(g, [a, b], WHT, .8, .8, [3, 3]); gleam(g, ...b, 7, HOT); g.strokeStyle = al(HOT, .9); g.beginPath(); g.arc(...b, 4 + T * 6 % 6, 0, TAU); g.stroke(); } gleam(g, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 7, WHT); } }
-  // 右栏：信号频谱，破译前后的峰值不同
-  { const deco = S.key === 2, heard = S.scene !== 'start', y = mid + 4 * K, b = y + 14 + (ty - 18 - y) * .42, hh = b - y - 14; head('信号解析', rx, y, rw, GOLD, deco ? '口令已破译' : S.key ? '求救信号' : heard ? '未识别' : '静默'); const pk = [[.38, .05, 1], [.71, .025, deco ? .85 : .5], [.55, .02, deco ? .7 : .25]], E0 = u => heard ? pk.reduce((s, [c, d, v]) => s + v * Math.exp(-Math.pow((u - c - Math.sin(T * .7 + c * 9) * .006) / d, 2)), 0) : 0; const n = 106; for (let i = 0; i < n; i++) { const e = E0(i / n), h = 2 + e * hh * .8 + Math.random() * hh * .13; g.fillStyle = al(e > .3 ? GOLD : ICE, .45 + Math.min(.5, e)); g.fillRect(rx + i * rw / n, b - h, rw / n * .6, h); }
+  // 右栏：信号频谱，破译前后的峰值不同。推演时换成推演的结果
+  if (S.mode === 'plan') P.side(g, rx, mid + 4 * K, rw, ty - 18); else { const deco = S.key === 2, heard = S.scene !== 'start', y = mid + 4 * K, b = y + 14 + (ty - 18 - y) * .42, hh = b - y - 14; head('信号解析', rx, y, rw, GOLD, deco ? '口令已破译' : S.key ? '求救信号' : heard ? '未识别' : '静默'); const pk = [[.38, .05, 1], [.71, .025, deco ? .85 : .5], [.55, .02, deco ? .7 : .25]], E0 = u => heard ? pk.reduce((s, [c, d, v]) => s + v * Math.exp(-Math.pow((u - c - Math.sin(T * .7 + c * 9) * .006) / d, 2)), 0) : 0; const n = 106; for (let i = 0; i < n; i++) { const e = E0(i / n), h = 2 + e * hh * .8 + Math.random() * hh * .13; g.fillStyle = al(e > .3 ? GOLD : ICE, .45 + Math.min(.5, e)); g.fillRect(rx + i * rw / n, b - h, rw / n * .6, h); }
     const rows = Math.max(3, Math.floor((ty - 18 - b) / 3)), cn = 66; for (let r = 0; r < rows; r++) for (let i = 0; i < cn; i++) { const e = E0(i / cn + Math.sin(r * .5 - T * 2) * .01), v = e * (.5 + Math.random() * .6) + Math.random() * .16; if (v < .05) continue; g.fillStyle = al(e > .3 ? GOLD : ICE, Math.min(1, v * .75)); g.fillRect(rx + i * rw / cn, b + 3 + r * 3, rw / cn * .85, 2.4); } }
 }
 
@@ -180,7 +182,7 @@ function drawHud() {
   const diamond = (x, y, r, c, o = .95) => stroke(g, [[x, y - r], [x + r, y], [x, y + r], [x - r, y], [x, y - r]], c, o, 1.1);
   g.globalCompositeOperation = 'lighter';
   // 行星外的刻度环，与行星环同一倾角
-  { const q = View.planetAt(), cs = Math.cos(-.235), sn = Math.sin(-.235), dimR = V.on() ? 0 : S.mode === 'fight' || S.tuning ? .35 : S.mode === 'belt' ? .5 : 1; if (q && q.r > 4) {
+  { const q = View.planetAt(), cs = Math.cos(-.235), sn = Math.sin(-.235), dimR = V.on() ? 0 : war() || S.tuning ? .35 : S.mode === 'belt' ? .5 : 1; if (q && q.r > 4) {
     const el = (r, t) => { const x = Math.cos(t) * r * q.r, y = Math.sin(t) * r * q.r * .335; return [q.x + x * cs - y * sn, q.y + x * sn + y * cs]; }, ring = (r, a, b, c, o, lw, dash) => { const p = []; for (let i = 0; i <= 90; i++) p.push(el(r, a + (b - a) * i / 90)); stroke(g, p, c, o * dimR, lw, dash); };
     ring(2.49, .02, 3.1, ICE, .7, .9); ring(2.49, 3.1, 6.28, ICE, .26, .6, [4, 3]); ring(2.82, .3, 2.7, ICE, .32, .6); ring(2.82, 3.6, 5.8, GOLD, .5, .8); ring(3.2, 0, TAU, ICE, .18, .6, [1, 4]);
     for (const [m, o, lw] of [[0, .36, .5], [1, .8, 1]]) { g.strokeStyle = al(ICE, o * dimR); g.lineWidth = lw; g.beginPath(); for (let i = 0; i < 180; i++) { if ((i % 15 === 0) != m) continue; const t = i * TAU / 180 + T * .004, L = m ? .085 : i % 5 ? .02 : .045, a = el(2.51, t), b = el(2.51 + L, t); g.moveTo(...a); g.lineTo(...b); } g.stroke(); } } }
@@ -197,12 +199,12 @@ function drawHud() {
     const c = (x0 + x1) / 2, bw = Math.min(360, (x1 - x0) * .8), y = 34 + 34 * K, n = 60; for (let i = 0; i < n; i++) { g.fillStyle = al(i / n < S.prog ? WHT : ICE, i / n < S.prog ? .95 : .2); g.fillRect(c - bw / 2 + i * bw / n, y, bw / n * .5, 6); } txt(`穿越进度 ${Math.round(S.prog * 100)}%`, c - bw / 2, y - 5, ICE, s * .9);
   }
   if (dead) {
-    const p = View.at(View.guard.position), r = p.px(12), c = S.scene === 'peace' ? ICE : S.mode === 'fight' || S.sus > 66 ? HOT : GOLD, v = S.mode === 'fight' ? S.foe : S.sus, f = S.mode === 'fight';
+    const p = View.at(View.guard.position), r = p.px(12), f = war(), c = S.scene === 'peace' ? ICE : f || S.sus > 66 ? HOT : GOLD, v = f ? S.foe : S.sus;
     if (S.mode !== 'idle') { arc(p.x, p.y, r, -1.57, 4.72, c, .8, .3); arc(p.x, p.y, r, -1.57, -1.57 + TAU * v / 100, c, 3); diamond(p.x, p.y, r * 1.5, c, .55); lead(p, r * (small ? f ? .5 : -.8 : 1.7), -r * (f ? small ? 1.7 : .9 : 1.3), `${f ? '核心装甲' : '敌意'} ${Math.round(v)}`, f ? small ? '' : `护卫机 ${Math.round(E.reduce((a, e) => a + e.n, 0))}` : v > 66 ? '它正在瞄准' : v > 33 ? '它在观察' : '它在放松', c, 1.3); }
     else if (S.scene === 'peace') { diamond(p.x, p.y, r * 1.5, ICE, .8); if (!small) lead(p, r * 1.7, -r * 1.3, '守卫', '炮口已放下', ICE, 1.2); }
   }
   if (View.wreck.visible && (!small || S.mode === 'idle')) { const p = View.at(View.wreck.position), r = clamp(p.px(20), 20, 70); if (p.front) { bracket(g, p.x, p.y, r, GOLD, .7, 1, r * .5); lead(p, -r * .6, -r * .5 - 24, '拾光号', `冷冻舱 ${S.pods} 座有电`, GOLD, 1.25); } }
-  if (S.mode === 'fight') {
+  P.hud(g, txt); if (S.mode === 'fight') {
     for (const e of E) if (e.n > 0 && e.go) { const p = View.at(e), t = e.to === 'ship' ? { x: 0, y: 0, z: SHIP } : W[e.to]; poly([e, t], HOT, 1, [2, 6], .8); txt(String(Math.round(e.n)), p.x + p.px(5) + 3, p.y, HOT, s, 600); }
     W.forEach((q, i) => { if (q.n <= 0) return; const p = View.at(q), on = i === sel, c = on ? WHT : ICE, r = p.px(8.5); if (q.path.length) { poly([q, ...q.path], WHT, on ? 2 : 1.1, [10, 6], .9); const d = View.at(q.path[q.path.length - 1]); diamond(d.x, d.y, 6, WHT); } bracket(g, p.x, p.y, r, c, on ? 1 : .55, on ? 1.6 : .9, r * .72); if (!small || on) txt(small ? WN[i] : `${WN[i]} ${Math.round(q.n)}`, p.x - r, p.y + r * .72 + s, c, s, on ? 600 : 500); });
     if (St.well) for (let i = 0; i < 3; i++) poly(Array.from({ length: 33 }, (_, j) => { const r = 15 * ((i / 3 - T * .4 % .333 + .333) % 1 + .02); return { x: St.well.x + Math.cos(j * .1964) * r, y: 0, z: St.well.z + Math.sin(j * .1964) * r }; }), GOLD, 1.4, null, .8);
@@ -229,34 +231,48 @@ function drawDesk() {
 let spawn = 0, nag = 0, gT = 0, gz = -150, launch = 0, aim = null, drag = null;
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.y || 0) - (b.y || 0), a.z - b.z), left = () => W.reduce((a, w) => a + Math.max(0, w.n), 0);
 const far = a => { const l = Math.hypot(a.x, a.z - SHIP) || 1; return { x: a.x / l * 110, y: 0, z: SHIP + (a.z - SHIP) / l * 110 }; };
+// 一场战斗的全部数据。推演时换成一份拷贝，规则照旧，只是不出声、不画弹道
+const real = { get S() { return S; }, get W() { return W; }, get E() { return E; }, get launch() { return launch; }, set launch(v) { launch = v; }, next: () => P.next(), get grit() { return P.grit; }, fx: true };
+const war = () => S.mode === 'fight' || S.mode === 'plan';
 function hurt(d, big) { const a = Math.min(S.shield, d); S.shield -= a; S.hull = Math.max(0, S.hull - (d - a)); if (big) { S.hits++; View.kick(.4 + d / 45); Snd.hit(); if (!View.calm) $('flash').animate([{ opacity: a < d ? .9 : .4 }, { opacity: 0 }], 500); } }
 const lose = k => { S.dr = Math.max(0, Math.round(S.dr - k)); };
 const steps = [{ x: -13, y: 2, z: 24 }, { x: 0, y: 5, z: 18 }, { x: 13, y: 2, z: 24 }];
-function field() { W = steps.map((p, i) => ({ ...p, n: S.dr * S.split[i], path: [], yaw: Math.PI })); E = [0, 1, 2, 3].map(i => ({ n: 300, a: i * 1.571, x: 0, y: 4, z: -36, go: false, to: 'ship' })); View.foe.g.forEach((g, i) => { g.n = 300; g.x = CORE.x; g.y = CORE.y; g.z = gz; g.h = []; }); sel = 1; }
+function field() { W = steps.map((p, i) => ({ ...p, n: S.dr * S.split[i], path: [], yaw: Math.PI })); E = [0, 1, 2, 3].map(i => ({ n: 300, a: i * 1.571, x: CORE.x + Math.cos(i * 1.571) * 13, y: 4, z: CORE.z + Math.sin(i * 1.571) * 13, go: false, to: 'ship' })); View.foe.g.forEach((g, i) => { g.n = 300; g.x = CORE.x; g.y = CORE.y; g.z = gz; g.h = []; }); sel = 1; }
 let R = null;
 // 信号台干扰：冲出来的敌机掉头，下一波也推迟
 function jam() { for (const e of E) e.go = false; launch = Math.max(launch, 7); }
 // 战术台的全队指令
-function wingsGo(k) { W.forEach((w, i) => { if (w.n <= 0) return; const q = steps[i]; let t = { x: q.x * .8, y: 3, z: q.z + 4 }; if (k === 'core') t = { x: CORE.x + (i - 1) * 7, y: 3, z: CORE.z + 8 }; if (k === 'meet') { const e = E.filter(e => e.n > 0).sort((a, b) => (b.go - a.go) || dist(a, w) - dist(b, w))[0]; if (e) t = { x: e.x + (i - 1) * 3, y: 3, z: e.z }; } w.path = [t]; }); }
+const goals = k => W.map((w, i) => { if (w.n <= 0) return null; const q = steps[i]; let t = { x: q.x * .8, y: 3, z: q.z + 4 }; if (k === 'core') t = { x: CORE.x + (i - 1) * 7, y: 3, z: CORE.z + 8 }; if (k === 'meet') { const e = E.filter(e => e.n > 0).sort((a, b) => (b.go - a.go) || dist(a, w) - dist(b, w))[0]; if (e) t = { x: e.x + (i - 1) * 3, y: 3, z: e.z }; } return t; });
+const wingsGo = k => P.preset(k);
+const pace = () => 21 * (.7 + .15 * S.pw.eng);
 function fire() {
   if (S.charge < 100 || !(S.mode === 'belt' || S.mode === 'fight')) return; S.charge = 0; Snd.fire(); View.kick(.2);
   if (S.mode === 'belt' && S.gunm === 'fan') { View.bolt(V3(sx, sy, -5), V3(sx, sy, -60), 0xd8f8ff, .2); for (const r of View.rocks) if (r.visible && r.position.z < -4 && r.position.z > -80 && Math.hypot(r.position.x - sx, r.position.y - sy) < r.scale.x + 9) { View.bolt(V3(sx, sy, -5), r.position.clone(), 0xffd9a0, .16); View.boom(r.position, 0xffc08a, r.scale.x * 2.2); r.visible = false; Snd.hit(); } return; }
-  if (S.mode === 'fight' && S.gunm === 'fan') { const a = aim || CORE; for (let i = 0; i < 7; i++) View.bolt(V3(0, 0, SHIP - 4), V3(a.x + Math.cos(i * .9) * i * 1.6, 3, a.z + Math.sin(i * .9) * i * 1.6), 0xffd9a0, .3); for (const e of E) if (e.n > 0 && Math.hypot(e.x - a.x, e.z - a.z) < 17) { e.n *= .62; View.boom(V3(e.x, e.y, e.z), 0xff8a4a, 6); } if (Math.hypot(CORE.x - a.x, CORE.z - a.z) < 17) { S.foe = Math.max(0, S.foe - 9); Snd.hit(); } return; }
   if (S.mode === 'belt') {
     const r = View.rocks.filter(r => r.visible && r.position.z < -8 && Math.hypot(r.position.x - sx, r.position.y - sy) < r.scale.x + 5).sort((a, b) => b.position.z - a.position.z)[0], to = r ? r.position.clone() : V3(sx, sy, -200);
     for (const k of [-3, 0, 3]) View.bolt(V3(sx + k, sy, -5), to, 0xd8f8ff, .16, k ? null : () => { if (r && r.visible) { View.boom(r.position, 0xffc08a, r.scale.x * 2.6); r.visible = false; Snd.hit(); } }); return;
   }
-  // 主炮是一条贯穿全场的直线，线上的自己人也会被打中
-  const a = { x: 0, z: SHIP }, b = far(aim || CORE), L = Math.hypot(b.x - a.x, b.z - a.z), off = p => { const k = clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / L / L, 0, 1); return Math.hypot(p.x - a.x - (b.x - a.x) * k, p.z - a.z - (b.z - a.z) * k); };
-  View.beam(V3(0, 0, SHIP - 4), V3(b.x, 1, b.z)); let own = 0; for (const e of E) if (e.n > 0 && off(e) < 7) { e.n *= .4; View.boom(V3(e.x, e.y, e.z), 0xff8a4a, 7); } for (const w of W) if (w.n > 0 && off(w) < 5 && Math.hypot(w.x, w.z - SHIP) > 9) { w.n *= .55; own = 1; }
-  if (off(CORE) < 8) { S.foe = Math.max(0, S.foe - 20); View.boom(V3(CORE.x, CORE.y, CORE.z), 0xffb27a, 9); Snd.hit(); } if (own) line('凯德', '主炮扫到了我们自己的编队！开火前先把线路让出来。');
+  if (shoot(real, aim || CORE)) line('凯德', '主炮扫到了我们自己的编队！开火前先把线路让出来。');
+}
+// 主炮命中的结算，返回有没有打中自己人
+function shoot(w0, aim) {
+  const { S, W, E, fx } = w0; if (S.gunm === 'fan') { const a = aim; if (fx) for (let i = 0; i < 7; i++) View.bolt(V3(0, 0, SHIP - 4), V3(a.x + Math.cos(i * .9) * i * 1.6, 3, a.z + Math.sin(i * .9) * i * 1.6), 0xffd9a0, .3); for (const e of E) if (e.n > 0 && Math.hypot(e.x - a.x, e.z - a.z) < 17) { e.n *= .62; if (fx) View.boom(V3(e.x, e.y, e.z), 0xff8a4a, 6); } if (Math.hypot(CORE.x - a.x, CORE.z - a.z) < 17) { S.foe = Math.max(0, S.foe - 9); if (fx) Snd.hit(); } return false; }
+  // 贯穿：一条直线打到底，线上的自己人也会被打中
+  const a = { x: 0, z: SHIP }, b = far(aim), L = Math.hypot(b.x - a.x, b.z - a.z), off = p => { const k = clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / L / L, 0, 1); return Math.hypot(p.x - a.x - (b.x - a.x) * k, p.z - a.z - (b.z - a.z) * k); };
+  if (fx) View.beam(V3(0, 0, SHIP - 4), V3(b.x, 1, b.z)); let own = false; for (const e of E) if (e.n > 0 && off(e) < 7) { e.n *= .4; if (fx) View.boom(V3(e.x, e.y, e.z), 0xff8a4a, 7); } for (const w of W) if (w.n > 0 && off(w) < 5 && Math.hypot(w.x, w.z - SHIP) > 9) { w.n *= .55; own = true; }
+  if (off(CORE) < 8) { S.foe = Math.max(0, S.foe - 20); if (fx) { View.boom(V3(CORE.x, CORE.y, CORE.z), 0xffb27a, 9); Snd.hit(); } } return own;
+}
+// 护盾、损管和主炮蓄能
+function recover(w, dt) {
+  const S = w.S, belt = S.mode === 'belt', fight = !belt && war(); S.shield = clamp(S.shield + (S.pos === 'guard' ? 3.2 : 2) * S.pw.shield / 2 * R.shield() * dt, 0, 100); if (fight) S.hull = Math.min(100, S.hull + R.mend() * dt);
+  if (belt || fight) S.charge = clamp(S.charge + (belt ? 24 : 8.5) * (S.pos === 'strike' ? 1.3 : 1) * (.5 + .25 * S.pw.gun) * R.charge() * dt, 0, 100);
 }
 function sim(dt) {
-  S.shield = clamp(S.shield + (S.pos === 'guard' ? 3.2 : 2) * S.pw.shield / 2 * R.shield() * dt, 0, 100); if (S.mode === 'fight') S.hull = Math.min(100, S.hull + R.mend() * dt);
+  recover(real, dt);
   const belt = S.mode === 'belt', fight = S.mode === 'fight', en = .7 + .15 * S.pw.eng, k = clamp(3.4 * en * dt, 0, 1), vm = 23 * en * dt;
   px += clamp(((belt ? tx * RX : 0) - px) * k, -vm, vm); py += clamp(((belt ? ty * RY : 0) - py) * k, -vm, vm);
   const front = ['guard', 'fight', 'peace'].includes(S.scene); sz += ((front ? SHIP : 0) - sz) * Math.min(1, dt * .9); sx = px; sy = py;
-  flow += ((belt ? 58 * R.belt() : S.cruise ? 24 : front ? 1 : 6) - flow) * Math.min(1, dt * 1.2); if (belt || fight) S.charge = clamp(S.charge + (belt ? 24 : 8.5) * (S.pos === 'strike' ? 1.3 : 1) * (.5 + .25 * S.pw.gun) * R.charge() * dt, 0, 100);
+  flow += ((belt ? 58 * R.belt() : S.cruise ? 24 : front ? 1 : 6) - flow) * Math.min(1, dt * 1.2);
 
   if (belt) {
     S.prog = Math.min(1, S.prog + .034 * R.belt() * dt); S.trip = S.prog; spawn -= dt;
@@ -271,27 +287,27 @@ function sim(dt) {
     S.sus = clamp(S.sus + ({ open: -3, guard: 1.3, strike: 6.5 }[S.pos] + R.calm()) * dt, 0, 100);
     if ((nag -= dt) < 0) { nag = 9; line(...(S.pos === 'strike' ? ['伊莎', '它在读我们的阵形。突击队形只会让它更紧张。'] : S.pos === 'guard' ? ['沈砚', '我们还缩成一团。在它眼里，这是准备挨打，也是准备动手。'] : !S.saw ? (S.saw = 1, ['伊莎', '看清了：它的炮口一直背对残骸。它不是在埋伏，是在守着拾光号。']) : ['凯德', '敌意在下降。我不喜欢这样敞着门，但确实有效。'])); }
   }
-  if (fight) battle(dt); if (S.tuning) held = match() >= 92 ? held + dt : 0; V.tick(dt); St.step(dt); Snd.tune(S.tuning, sig.f, me.f); Snd.engine(belt ? 5 : fight ? 4 : 2);
+  if (fight) { P.step(dt); battle(dt); } if (S.tuning) held = match() >= 92 ? held + dt : 0; V.tick(dt); St.step(dt); Snd.tune(S.tuning, sig.f, me.f); Snd.engine(belt ? 5 : fight ? 4 : 2);
 }
-function battle(dt) {
-  const kill = { open: .1, guard: .11, strike: .17 }[S.pos], take = { open: 1, guard: .55, strike: 1.1 }[S.pos], ship = { x: 0, y: 0, z: SHIP };
-  for (const w of W) { let m = 21 * (.7 + .15 * S.pw.eng) * dt; while (m > 0 && w.path.length && w.n > 0) { const p = w.path[0], d = Math.hypot(p.x - w.x, p.z - w.z); w.y += (3 - w.y) * Math.min(1, dt); if (d > .01) w.yaw = Math.atan2(p.x - w.x, p.z - w.z); if (d <= m) { w.x = p.x; w.z = p.z; w.path.shift(); m -= d; } else { w.x += (p.x - w.x) / d * m; w.z += (p.z - w.z) / d * m; m = 0; } } w.hot = false; }
-  if ((launch -= dt) <= 0) { const e = E.filter(e => e.n > 110 && !e.go).sort((a, b) => b.n - a.n)[0]; launch = 6; if (e) { e.go = true; const c = W.map((w, i) => [w.n > 0 ? dist(w, CORE) : 1e9, i]).sort((a, b) => a[0] - b[0])[0]; e.to = c[0] < 34 && Math.random() < .5 ? c[1] : 'ship'; Snd.foe(); } }
-  E.forEach((e, i) => { if (e.n <= 0) return; e.a += dt * .3; let t = e.go ? (e.to === 'ship' ? ship : W[e.to]) : { x: CORE.x + Math.cos(e.a) * 13, y: 4 + Math.sin(e.a * 2) * 4, z: CORE.z + Math.sin(e.a) * 13 }; if (e.go && t.n !== undefined && t.n <= 0) { e.to = 'ship'; t = ship; } const d = dist(t, e), m = Math.min((e.hot ? 3 : 9.5) * R.drag(e) * dt, Math.max(0, d - (e.go ? 4 : 0))); if (d > .01) { e.x += (t.x - e.x) / d * m; e.y += ((t.y || 0) - e.y) / d * m; e.z += (t.z - e.z) / d * m; } e.hot = false; if (e.go && e.to === 'ship' && d < 10) { hurt(e.n * .034 * R.hit() * dt); e.n -= 16 * dt; e.hot = true; if (Math.random() < dt * 5) { View.bolt(V3(e.x + rnd(-4, 4), e.y + 2, e.z), V3(rnd(-1, 1), 0, SHIP), 0xff7a42, .2); View.kick(.06); } } });
+function battle(dt, w0 = real) {
+  const { S, W, E, fx } = w0, kill = { open: .1, guard: .11, strike: .17 }[S.pos], take = { open: 1, guard: .55, strike: 1.1 }[S.pos] * w0.grit, ship = { x: 0, y: 0, z: SHIP };
+  for (const w of W) { let m = pace() * dt; while (m > 0 && w.path.length && w.n > 0) { const p = w.path[0], d = Math.hypot(p.x - w.x, p.z - w.z); w.y += (3 - w.y) * Math.min(1, dt); if (d > .01) w.yaw = Math.atan2(p.x - w.x, p.z - w.z); if (d <= m) { w.x = p.x; w.z = p.z; w.path.shift(); m -= d; } else { w.x += (p.x - w.x) / d * m; w.z += (p.z - w.z) / d * m; m = 0; } } w.hot = false; }
+  if ((w0.launch -= dt) <= 0) { const q = w0.next(), L = E.filter(e => e.n > 110 && !e.go).sort((a, b) => b.n - a.n).slice(0, q.twin ? 2 : 1); w0.launch = q.dt; for (const e of L) { e.go = true; const c = W.map((w, i) => [w.n > 0 ? dist(w, CORE) : 1e9, i]).sort((a, b) => a[0] - b[0])[0]; e.to = c[0] < 34 && q.roll < .5 ? c[1] : 'ship'; if (fx) Snd.foe(); } }
+  E.forEach((e, i) => { if (e.n <= 0) return; e.a += dt * .3; let t = e.go ? (e.to === 'ship' ? ship : W[e.to]) : { x: CORE.x + Math.cos(e.a) * 13, y: 4 + Math.sin(e.a * 2) * 4, z: CORE.z + Math.sin(e.a) * 13 }; if (e.go && t.n !== undefined && t.n <= 0) { e.to = 'ship'; t = ship; } const d = dist(t, e), m = Math.min((e.hot ? 3 : 9.5) * R.drag(e) * dt, Math.max(0, d - (e.go ? 4 : 0))); if (d > .01) { e.x += (t.x - e.x) / d * m; e.y += ((t.y || 0) - e.y) / d * m; e.z += (t.z - e.z) / d * m; } e.hot = false; if (e.go && e.to === 'ship' && d < 10) { const d = e.n * .034 * R.hit() * dt, a = Math.min(S.shield, d); S.shield -= a; S.hull = Math.max(0, S.hull - (d - a)); e.n -= 16 * dt; e.hot = true; if (fx && Math.random() < dt * 5) { View.bolt(V3(e.x + rnd(-4, 4), e.y + 2, e.z), V3(rnd(-1, 1), 0, SHIP), 0xff7a42, .2); View.kick(.06); } } });
   // 核心活着就会不断造出新的护卫机，所以只守不攻撑不久
   { const e = E.filter(e => !e.go || e.n <= 0).sort((a, b) => a.n - b.n)[0]; if (e && e.n < 300) { if (e.n <= 0) Object.assign(e, { n: 9, go: false, x: CORE.x, y: CORE.y, z: CORE.z }); e.n = Math.min(300, e.n + 26 * dt); } }
-  for (const w of W) { if (w.n <= 0) continue; let near = 0; for (const e of E) if (e.n > 0 && dist(w, e) < 13) { const a = w.n, b = e.n; near += b; w.n -= b * .11 * take * dt; e.n -= a * kill * dt; w.hot = e.hot = true; if (Math.random() < dt * 9) { const f = V3(w.x + rnd(-5, 5), w.y + rnd(-3, 3), w.z + rnd(-5, 5)), t = V3(e.x + rnd(-5, 5), e.y + rnd(-3, 3), e.z + rnd(-5, 5)); Math.random() < .5 ? View.bolt(f, t, 0xd8f8ff, .16) : View.bolt(t, f, 0xff7a42, .16); } }
-    if (dist(w, CORE) < 15) { S.foe = Math.max(0, S.foe - w.n * (near > 60 ? .004 : .014) * (S.pos === 'strike' ? 1.3 : 1) * dt); w.n -= 9 * take * dt; if (Math.random() < dt * 6) View.bolt(V3(w.x + rnd(-4, 4), w.y, w.z + rnd(-4, 4)), V3(CORE.x + rnd(-4, 4), CORE.y + rnd(-4, 4), CORE.z), 0xd8f8ff, .15); } if (w.n < 8) w.n = 0; }
-  for (const e of E) if (e.n < 8) e.n = 0; S.dr = Math.round(left()); if (W[sel] && W[sel].n <= 0) { const i = W.findIndex(w => w.n > 0); if (i >= 0) sel = i; }
+  for (const w of W) { if (w.n <= 0) continue; let near = 0; for (const e of E) if (e.n > 0 && dist(w, e) < 13) { const a = w.n, b = e.n; near += b; w.n -= b * .11 * take * dt; e.n -= a * kill * dt; w.hot = e.hot = true; if (fx && Math.random() < dt * 9) { const f = V3(w.x + rnd(-5, 5), w.y + rnd(-3, 3), w.z + rnd(-5, 5)), t = V3(e.x + rnd(-5, 5), e.y + rnd(-3, 3), e.z + rnd(-5, 5)); Math.random() < .5 ? View.bolt(f, t, 0xd8f8ff, .16) : View.bolt(t, f, 0xff7a42, .16); } }
+    if (dist(w, CORE) < 15) { S.foe = Math.max(0, S.foe - w.n * (near > 60 ? .004 : .014) * (S.pos === 'strike' ? 1.3 : 1) / w0.grit * dt); w.n -= 9 * take * dt; if (fx && Math.random() < dt * 6) View.bolt(V3(w.x + rnd(-4, 4), w.y, w.z + rnd(-4, 4)), V3(CORE.x + rnd(-4, 4), CORE.y + rnd(-4, 4), CORE.z), 0xd8f8ff, .15); } if (w.n < 8) w.n = 0; }
+  for (const e of E) if (e.n < 8) e.n = 0; if (!fx) return; S.dr = Math.round(left()); if (W[sel] && W[sel].n <= 0) { const i = W.findIndex(w => w.n > 0); if (i >= 0) sel = i; }
 }
 // 把规则里的编队交给画面
 function stage() {
-  const f = S.mode === 'fight', O = View.own, F = View.foe, pe = S.scene === 'peace';
+  const f = war(), O = View.own, F = View.foe, pe = S.scene === 'peace';
   O.g.forEach((g, i) => { const w = W[i]; g.n = Math.round(w ? w.n : S.dr * S.split[i]); g.form = S.pos; if (f && w) { g.x = w.x; g.y = w.y; g.z = w.z; g.yaw = w.yaw; g.R = { open: 7.5, guard: 5, strike: 6 }[S.pos]; } else { g.x = sx; g.y = sy; g.z = sz + (S.pos === 'strike' ? -9 : 0); g.yaw = Math.PI; g.R = S.mode === 'belt' ? { open: 6.6, guard: 4.6, strike: 4.4 }[S.pos] : { open: 15, guard: 9, strike: 9 }[S.pos]; if (S.pos === 'strike') { g.x += (i - 1) * 7; g.z += i === 1 ? -5 : 0; } } });
   F.g.forEach((g, i) => { const e = E[i]; if (!e) return; g.n = Math.round(e.n); if (f) { g.x = e.x; g.y = e.y; g.z = e.z; g.R = e.go ? 5.5 : 8; g.form = 'guard'; } else { g.x = CORE.x; g.y = CORE.y; g.z = gz; g.form = pe || S.sus < 30 ? 'open' : 'guard'; g.R = pe ? 21 : 13 + S.sus * .03 + i * 2.4 - (S.sus > 66 ? 4 : 0); } });
   View.flag.position.set(sx, sy, sz); View.flag.rotation.set((ty * RY - py) * .02, -(tx * RX - px) * (S.mode === 'belt' ? .022 : 0), -(tx * RX - px) * (S.mode === 'belt' ? .05 : 0));
 }
-const shot = n => { View.cam(...({ map: [0, 0, 0, 60, .1], cruise: [0, 1, -6, 62, .2], signal: [0, 13, -10, 92, .16], route: [4, -4, -30, 92, .3], stand: [0, 0, 2, 92, .22], fight: [0, 0, 1, 110, .54], peace: [0, 0, -6, 88, .2] }[n])); View.planet(...({ map: [900, 0, -200, .1], cruise: [14, -6, -165, 1.45], signal: [96, 0, -210, 1.35], route: [84, -14, -250, 1.6], stand: [66, -4, -240, 1.5], fight: [190, -40, -250, 1.35], peace: [40, 0, -220, 1.6] }[n])); };
+const shot = n => { View.cam(...({ map: [0, 0, 0, 60, .1], cruise: [0, 1, -6, 62, .2], signal: [0, 13, -10, 92, .16], route: [4, -4, -30, 92, .3], stand: [0, 0, 2, 92, .22], fight: [0, 0, 1, 110, .54], plan: [0, 0, -3, 118, .86], peace: [0, 0, -6, 88, .2] }[n])); View.planet(...({ map: [900, 0, -200, .1], cruise: [14, -6, -165, 1.45], signal: [96, 0, -210, 1.35], route: [84, -14, -250, 1.6], stand: [66, -4, -240, 1.5], fight: [190, -40, -250, 1.35], plan: [190, -40, -250, 1.35], peace: [40, 0, -220, 1.6] }[n])); };
 
 /* ---------- 剧本 ---------- */
 const save = n => { S.scene = n; const c = JSON.parse(JSON.stringify(S)); c.mode = 'idle'; c.tuning = false; window.claude?.hot?.snapshot(() => ({ S: c })); };
@@ -329,9 +345,19 @@ const G = {
     if (act === 'fire') { S.path.push('抢先开火'); S.foe = 85; Snd.fire(); View.beam(V3(0, 0, SHIP - 4), V3(CORE.x, CORE.y, CORE.z)); View.boom(V3(CORE.x, CORE.y, CORE.z), 0xff9a6a, 12); } return G.fight(act === 'fire');
   },
   async fight(first) {
-    save('fight'); arena(); gz = CORE.z; if (!S.fought || !W.length) field(); W.forEach((w, i) => Object.assign(w, steps[i], { path: [] })); S.fought = true; shot('fight'); View.home(); posture('strike', true); $('wings').hidden = false; goal('从编队划出一条线，它们就会沿线冲过去'); aim = { ...CORE }; launch = 4; S.charge = 40; S.mode = 'fight'; line('凯德', (first ? '命中！它还击了。' : '它动手了！') + '选一支编队，直接在看板上划出路线。拦住冲向我们的，再打核心。'); let act = '';
-    setOrders([{ k: '空格', t: '主炮', h: '沿指针方向贯穿全场', st: 'tactical', f: fire, live: () => ({ off: S.charge < 100, pct: S.charge }) }, S.key === 2 ? { k: '2', t: '停火，发送口令', h: '现在停手还来得及', st: 'signal', f: () => act = 'key' } : { k: '2', t: '单方面停火', h: '赌它也会停', st: 'signal', f: () => act = 'cease' }, { k: '3', t: '撤离', h: '保住望舒号', st: 'nav', f: () => act = 'run' }]);
-    let warn = 0; await until(() => { if (!warn && S.hull < 60) { warn = 1; line('老葛', '舰体在掉！调一支编队回来护住我们！'); } return act || S.foe <= 0 || S.hull <= 0; }); setOrders([]); S.mode = 'idle'; drag = null; $('wings').hidden = true; S.pods = Math.max(1, S.pods - 4);
+    save('fight'); arena(); gz = CORE.z; if (!S.fought || !W.length) field(); W.forEach((w, i) => Object.assign(w, steps[i], { path: [] })); S.fought = true; shot('fight'); View.home(); posture('strike', true); aim = { ...CORE }; launch = 4; S.charge = 40; View.guard.position.set(CORE.x, CORE.y, gz); View.guard.lookAt(0, 4, SHIP); View.foe.snap(); let act = '', go = '', warn = 0; P.reset();
+    const gunO = { k: '空格', t: '主炮', h: '沿指针方向开火', st: 'tactical', f: fire, live: () => ({ off: S.charge < 100, pct: S.charge }) }, exits = [S.key === 2 ? { k: '2', t: '停火，发送口令', h: '现在停手还来得及', st: 'signal', f: () => act = 'key' } : { k: '2', t: '单方面停火', h: '赌它也会停', st: 'signal', f: () => act = 'cease' }, { k: '3', t: '撤离', h: '保住望舒号', st: 'nav', f: () => act = 'run' }];
+    const over = () => { if (!warn && S.hull < 60) { warn = 1; line('老葛', P.phase === 'run' ? '舰体在掉！要改令就趁现在！' : '舰体在掉！调一支编队回来护住我们！'); } return act || S.foe <= 0 || S.hull <= 0; };
+    for (let again = false; ;) {
+      S.mode = 'plan'; drag = null; go = ''; $('wings').hidden = true; const told = P.round; P.freeze(again); shot('plan'); still(); goal('画出三支编队的路线，虚影会先走一遍');
+      line('凯德', !left() ? '三支编队都打光了，只剩主炮。舰长，停火或者撤离吧。' : again ? '时间停住了。从现在的位置重新画，只有这一次。' : told ? P.last : (first ? '命中！它要还击了。' : '它要动手了！') + '我把这一刻停在推演台上。画好路线，看虚影走一遍，再下令。');
+      setOrders([{ t: '执行计划', h: '时间恢复', st: 'tactical', f: () => go = 'run' }, ...exits, { k: '4', t: '临场指挥', h: '不推演，随时改道', st: 'xo', f: () => go = 'live' }]); await until(() => go || act); setOrders([]); if (act) break;
+      S.path.push(go === 'run' ? '执行计划' : '临场指挥'); S.mode = 'fight'; shot('fight'); lights(S.pos); again = false;
+      if (go === 'live') { P.live(); $('wings').hidden = false; goal('从编队划出一条线，它们就会沿线冲过去'); line('凯德', '那就临场打！选一支编队，直接在看板上划出路线。'); setOrders([gunO, ...exits]); await until(over); break; }
+      P.run(); goal(`按计划执行，第 ${P.round} 轮`); line('凯德', '全队执行！'); setOrders([gunO, ...exits, { k: '4', t: '紧急改令', h: '每轮只有一次', st: 'tactical', f: () => again = true, live: () => ({ off: !P.redo || P.span - P.t < 2 }) }]); await until(() => over() || P.over || again); setOrders([]);
+      if (over()) break; if (!again) { P.last = P.recap(); W.forEach(w => w.path = []); }
+    }
+    setOrders([]); P.reset(); lights(S.pos); S.mode = 'idle'; drag = null; $('wings').hidden = true; S.pods = Math.max(1, S.pods - 4);
     if (S.hull <= 0) { View.boom(V3(0, 0, SHIP), 0xff8a5a, 10); return end('lost'); } if (act === 'run') { S.path.push('撤离'); View.guard.visible = false; View.foe.show(false); await say('洛川', '全速脱离。它们没有追上来，只是退回了残骸旁边。'); return end('leave'); }
     if (S.foe <= 0) { for (const s of [18, 11, 7]) View.boom(V3(CORE.x, CORE.y, CORE.z), s > 12 ? 0xff8a5a : 0xffffff, s); View.kick(1.2); Snd.hit(); View.guard.visible = false; E.forEach(e => e.n = 0); posture('guard', true); await say('凯德', '核心摧毁。护卫机全部失去动力。'); await say('伊莎', '舰长，我拿到了它的日志。只有一句话，重复了 14975 天：“我还在这里，你们不要怕。”'); return end('win'); }
     if (act === 'key') { S.path.push('停火发送口令'); Snd.key(); await say('沈砚', '口令已发送，全队停火！'); return G.peace(); }
@@ -359,9 +385,10 @@ function end(id) {
     $('end').hidden = false; $('again').onclick = () => { reset(); G.start(); }; $('listen1').onclick = listen; $('again').focus({ preventScroll: true });
   }, 1400);
 }
-function reset() { story = 0; waits = []; V.reset(); St.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
+function reset() { story = 0; waits = []; V.reset(); St.reset(); P.reset(); fleet(true); S = fresh(); W = []; E = []; tx = ty = px = py = 0; gz = -150; drag = null; $('end').hidden = true; $('log').replaceChildren(); setOrders([]); View.wreck.visible = View.guard.visible = View.probe.visible = false; View.foe.show(false); View.foe.tint(0xff7d42); View.grid(0); View.home(); View.rocks.forEach(r => r.visible = false); $('wings').hidden = true; posture('open', true); }
 const fleet = v => { View.own.show(v); View.flag.visible = v; if (!v) View.home(); };
-St = makeStations({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, get ST() { return C.ST; }, get wings() { return W; }, get foes() { return E; }, get pos() { return [sx, sy]; }, get paused() { return paused; }, WHO, ICE, GOLD, HOT, WHT, al, label, stroke, gleam, Snd, line, clamp, give, power: i => C.power(i), refresh: () => V.refresh(), probe: () => V.probe(), canProbe: () => V.canProbe(), sense: () => V.sense(), jam, wingsGo });
+P = makePlanner({ get S() { return S; }, get T() { return T; }, get W() { return W; }, get E() { return E; }, get launch() { return launch; }, get paused() { return paused; }, real, battle, recover, shoot, far, goals, pace, fire, aim: p => { aim = { ...p }; }, WN, ICE, GOLD, HOT, WHT, al, font, label, stroke, gleam, bracket, clamp, Snd });
+St = makeStations({ get plan() { return P; }, get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, get ST() { return C.ST; }, get wings() { return W; }, get foes() { return E; }, get pos() { return [sx, sy]; }, get paused() { return paused; }, WHO, ICE, GOLD, HOT, WHT, al, label, stroke, gleam, Snd, line, clamp, give, power: i => C.power(i), refresh: () => V.refresh(), probe: () => V.probe(), canProbe: () => V.canProbe(), sense: () => V.sense(), jam, wingsGo });
 R = St.rate;
 V = makeVoyage({ rate: R, get orders() { return orders; }, get S() { return S; }, get T() { return T; }, get G() { return G; }, ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd, give, tune, posture, hurt, lose, shot, save, fleet, end });
 C = makeConsoles({ get S() { return S; }, get T() { return T; }, get orders() { return orders; }, get tool() { return V.tool; }, ICE, GOLD, HOT, WHT, al, label, Snd, line, clamp, give, fire, panel: k => St.show(k), get open() { return St.open; } }); S = fresh();
@@ -396,10 +423,13 @@ H.addEventListener('pointerdown', e => {
   if (V.down(b, x, y)) { try { H.setPointerCapture(e.pointerId); } catch (_) { } return; }
   touch.set(e.pointerId, [x, y]); try { H.setPointerCapture(e.pointerId); } catch (_) { }
   if (touch.size > 1 || e.button === 2) { drag = { orbit: true, x, y }; pinch = 0; return; }
-  if (S.mode === 'fight') { if (!b.on) return; const lim = 38 * View.K; let c = lim; W.forEach((q, i) => { if (q.n <= 0) return; const p = View.at(q), d = Math.hypot(p.x - b.x, p.y - b.y); if (d < c) { c = d; sel = i; } }); drag = { path: [], trail: [[b.x, b.y]], w: sel, near: c < lim, sx: x, sy: y }; Snd.tick(); }
+  if (S.mode === 'plan' && b.on && P.sel === 3) { drag = { gun: true }; return move(e); }
+  if (S.mode === 'fight' && P.phase === 'run') { if (b.on) { Snd.beep(150, .16, .1, 'square', 110); line('凯德', P.redo ? '路线已经锁定。真要改，用那一次紧急改令。' : '路线锁定，改令也用过了。撑到这一轮结束。'); } return; }
+  if (war()) { if (!b.on) return; const lim = 38 * View.K; let c = lim; W.forEach((q, i) => { if (q.n <= 0) return; const p = View.at(q), d = Math.hypot(p.x - b.x, p.y - b.y); if (d < c) { c = d; S.mode === 'plan' ? P.choose(i) : sel = i; } }); const sel1 = S.mode === 'plan' ? P.sel : sel; drag = { path: [], trail: [[b.x, b.y]], w: sel1, near: c < lim, sx: x, sy: y }; Snd.tick(); }
   else drag = S.mode === 'belt' ? { lead: true } : S.tuning ? { tune: true, x, y } : { orbit: true, x, y };
   move(e);
 });
+const send = (i, p) => { if (!W[i]) return; if (S.mode === 'plan') P.route(i, p.slice()); else W[i].path = p.slice(); };
 function move(e) {
   const [x, y, w, h, b] = spot(e), [x0, x1] = View.area(); mx = clamp(x / w * 2 - 1, -1, 1); my = clamp(y / h * 2 - 1, -1, 1); ptr = b.on || drag ? [b.x, b.y] : null; if (MR.on) { H.style.cursor = b.on || b.desk === 1 ? 'pointer' : 'default'; return; } V.move(b, x, y, w, h); if (e.pointerType !== 'touch') started && !drag && !paused ? C.hover(b, x, y) : C.leave(); H.style.cursor = deskKey(b) || C.over ? 'pointer' : b.on && started ? 'none' : 'default'; if (paused) return;
   if (S.mode === 'belt') { tx = clamp(((b.x - x0) / (x1 - x0) - .5) * 2.7, -1, 1); ty = clamp(-(b.y / BH - .46) * 2.7, -1, 1); }
@@ -408,10 +438,11 @@ function move(e) {
   if (!drag) return;
   if (drag.orbit) { View.orbit(-(x - drag.x) * .005, (y - drag.y) * .004); drag.x = x; drag.y = y; }
   if (drag.tune) { me.f = clamp(me.f + (x - drag.x) / w * 9, 1, 9); me.a = clamp(me.a - (y - drag.y) / h * 1.6, .1, 1.1); drag.x = x; drag.y = y; }
-  if (drag.path) { drag.trail.push([b.x, b.y]); if (drag.trail.length > 26) drag.trail.shift(); if (Math.hypot(x - drag.sx, y - drag.sy) < 12) return; const p = View.ground(b.x, b.y), l = drag.path[drag.path.length - 1]; if (p && (!l || Math.hypot(p.x - l.x, p.z - l.z) > 2.5)) { drag.path.push({ x: p.x, z: p.z, y: 3 }); if (W[drag.w]) W[drag.w].path = drag.path.slice(); } }
+  if (drag.path) { drag.trail.push([b.x, b.y]); if (drag.trail.length > 26) drag.trail.shift(); if (Math.hypot(x - drag.sx, y - drag.sy) < 12) return; const p = View.ground(b.x, b.y), l = drag.path[drag.path.length - 1]; if (p && (!l || Math.hypot(p.x - l.x, p.z - l.z) > 2.5)) { drag.path.push({ x: p.x, z: p.z, y: 3 }); send(drag.w, drag.path); } }
+  if (drag.gun) { const p = View.ground(b.x, b.y); if (p) P.setGun(p); }
 }
 H.addEventListener('pointermove', move); H.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') C.leave(); if (!drag) ptr = null; });
-const lift = e => { V.up(); touch.delete(e.pointerId); if (drag?.path && S.mode === 'fight') { const b = spot(e)[4]; if (!drag.path.length && !drag.near && b.on) { const p = View.ground(b.x, b.y); if (p && W[drag.w]) W[drag.w].path = [{ x: p.x, z: p.z, y: 3 }]; } if (W[drag.w]?.path.length) Snd.beep(240, .35, .1, 'sine', 720); } drag = null; pinch = 0; };
+const lift = e => { V.up(); touch.delete(e.pointerId); if (drag?.path && war()) { const b = spot(e)[4]; if (!drag.path.length && !drag.near && b.on) { const p = View.ground(b.x, b.y); if (p) send(drag.w, [{ x: p.x, z: p.z, y: 3 }]); } if (S.mode === 'plan' ? P.routes[drag.w]?.length : W[drag.w]?.path.length) Snd.beep(240, .35, .1, 'sine', 720); } drag = null; pinch = 0; };
 H.addEventListener('pointerup', lift); H.addEventListener('pointercancel', lift);
 H.addEventListener('wheel', e => { e.preventDefault(); if (started && !MR.on && !V.on()) View.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 const keys = {};
@@ -419,7 +450,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (MR.on && c !== 'KeyM') return MR.key(e); if (c === 'KeyL' && !e.repeat) return listen(); if (c.startsWith('Arrow')) { keys[c] = 1; e.preventDefault(); return; }
   if (c === 'KeyP') return pause(); if (c === 'KeyM') return $('mute').click(); if (c === 'KeyN') return $('music').click(); if (!started || paused || !$('end').hidden) return;
   if (c === 'Space' && (S.mode === 'belt' || S.mode === 'fight')) { e.preventDefault(); fire(); return; } if (c === 'Enter' && e.target.tagName !== 'BUTTON') { skip = true; return; }
-  if (e.repeat) return; if (c === 'Escape' && St.open) return St.show(''); if (c === 'BracketLeft' || c === 'BracketRight' || c === 'KeyF') return St.next(c === 'BracketLeft' ? -1 : 1); const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && S.mode === 'fight') return pick(i); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
+  if (e.repeat) return; if (c === 'Escape' && St.open) return St.show(''); if (c === 'BracketLeft' || c === 'BracketRight' || c === 'KeyF') return St.next(c === 'BracketLeft' ? -1 : 1); const z = ['KeyZ', 'KeyX', 'KeyC'].indexOf(c); if (z >= 0) return C.power(z); const n = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (n) return give(n[1] - 1); const i = WK.indexOf(c.slice(3)); if (i >= 0 && war()) return pick(i); if (c === 'KeyR' && S.mode === 'plan') return P.choose(3); const p = { KeyA: 'open', KeyS: 'guard', KeyD: 'strike' }[c]; if (p && p !== S.pos) posture(p);
 });
 addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 
@@ -430,10 +461,11 @@ function step(dt) {
   else if (St.open && (S.mode === 'fight' || S.mode === 'belt')) dt *= .4;   // 看面板时也放慢
   T += dt; const k = dt * 1.8, X = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), Y = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
   if (X || Y) { if (V.keys(X, Y, dt)) { } else if (S.tuning) { me.f = clamp(me.f + X * dt * 1.2, 1, 9); me.a = clamp(me.a + Y * dt * .25, .1, 1.1); } else if (S.mode === 'belt') { tx = clamp(tx + X * k, -1, 1); ty = clamp(ty + Y * k, -1, 1); } else if (!V.on()) View.orbit(X * dt * .8, Y * dt * .6); }
-  if (started) { sim(dt); View.move(dt); } for (const w of waits.slice()) if (w.f()) { const i = waits.indexOf(w); if (i >= 0) { waits.splice(i, 1); w.r(); } } return dt;
+  if (started && S.mode !== 'plan') { sim(dt); View.move(dt); }   // 推演时连半空的弹道都停住
+  for (const w of waits.slice()) if (w.f()) { const i = waits.indexOf(w); if (i >= 0) { waits.splice(i, 1); w.r(); } } return dt;
 }
 function paint(dt) {
-  if (MR.on) return room(dt); stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); if (started) Music.sync(S); } drawHud(); C.tick(dt, started && !paused && $('end').hidden); St.tick(dt); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
+  if (MR.on) return room(dt); stage(); story += (at() - story) * Math.min(1, dt * 1.5); if ((tick += dt) > .12) { tick = 0; drawSide(); drawDesk(); if (started) Music.sync(S); } drawHud(); C.tick(dt, started && !paused && $('end').hidden); St.tick(dt); P.tick(paused ? 0 : dt); View.draw(paused ? 0 : dt, flow, mx, my); put('t-hull', String(Math.ceil(S.hull))); put('t-shield', String(Math.round(S.shield))); put('t-dr', String(S.dr));
   for (const [k, v] of [['hull', S.hull / 100], ['shield', S.shield / 100], ['dr', S.dr / 1200]]) $('b-' + k).style.transform = `scaleX(${v})`;
   if (S.mode === 'fight') document.querySelectorAll('#wings button').forEach((b, i) => { b.setAttribute('aria-pressed', i === sel); const n = Math.round(W[i].n), t = b.firstChild, d = Math.ceil(n / 20); if (t.textContent !== String(n)) t.textContent = n; if (b.dataset.d !== String(d)) { b.dataset.d = d; b.lastChild.innerHTML = Array.from({ length: d }, (_, j) => `<rect x="${j * 6.4}" y="0" width="3.6" height="10"/>`).join(''); } });
   for (const o of orders) if (o.live) { const l = o.live(); o.b.disabled = !!l.off; o.m.style.width = (l.pct || 0) + '%'; }
@@ -445,7 +477,7 @@ function room(dt) {
 }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const d = step(dt); paint(d || (paused && !MR.on ? 0 : dt)); requestAnimationFrame(loop); }
 View.own.g.forEach((g, i) => { g.R = 15; }); View.own.show(true); View.own.snap(); View.cam(-8, 0, 0, 50, .12); View.cut(); posture('open', true); View.stage(4); View.light(.8, true); View.planet(18, 6, -160, 1.05); View.cut(); requestAnimationFrame(loop);
-window.bridge = { MR, listen, V, C, G, St, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
+window.bridge = { P, MR, listen, V, C, G, St, get T() { return T; }, get music() { return Music.now; }, get S() { return S; }, get W() { return W; }, get E() { return E; }, get sig() { return sig; }, get me() { return me; }, get p() { return [sx, sy]; }, CORE, step, paint, stage, get flow() { return flow; }, give, posture, orders: () => orders.map(o => o.t), steer: (x, y) => { tx = x; ty = y; }, send: (i, x, z) => { W[i].path = [{ x, z, y: 3 }]; }, aim: p => { aim = p; } };
 
 // 页面更新后从最近的场景继续
 const resume = d => { const n = d?.S?.scene === 'contact' ? 'start' : d?.S?.scene; if (!n || started || booting || !G[n]) return; started = true; $('m').className = 'live'; S = Object.assign(fresh(), d.S); S.pos = PN[S.pos] ? S.pos : 'open'; S.sigSet = 0; View.stage(4); posture(S.pos, true); sz = ['guard', 'fight', 'peace'].includes(n) ? SHIP : 0; if (n === 'fight' || n === 'peace') field(); G[n](); };
