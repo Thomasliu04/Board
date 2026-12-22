@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic, ray-traced control room in front of one giant curved display wall and leads a short voyage from it: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings and hidden truths that change each run. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator, swarm strategy and short story game.">
+<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic control room before one giant curved display wall and leads a short voyage: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, clicks crew consoles that light up, shifts power between shield, gun and engine, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings and hidden truths that change each run. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -24,24 +24,27 @@ main>div{position:absolute;z-index:2}
 #tools{right:clamp(6px,1.6vw,28px);top:0;display:flex}
 #tools button{min-height:44px;min-width:44px;padding:0 10px;color:var(--dim);font-size:15px;text-shadow:0 0 6px #000,0 0 2px #000;transition:color .2s}#tools button:hover{color:#fff}
 
-#low{left:50%;bottom:clamp(12px,2.6vh,28px);transform:translateX(-50%);width:min(50vw,900px);display:grid;gap:clamp(10px,1.8vh,18px);pointer-events:none!important}
-#log{justify-self:center;max-width:100%;text-align:center;cursor:pointer;font-size:clamp(17px,1.4vw,22px);font-weight:500;line-height:1.5}
+#low{--b:clamp(10px,2.2vh,26px);--oh:clamp(52px,7.6vh,84px);left:0;right:0;bottom:var(--b);height:var(--oh);display:grid;pointer-events:none!important}
+#log{position:absolute;left:clamp(14px,2.4vw,44px);bottom:calc(var(--oh) + 14px);width:max-content;max-width:min(29vw,520px);cursor:pointer;font-size:clamp(16px,1.25vw,22px);font-weight:500;line-height:1.45}
 .live #log{pointer-events:auto}
-#log p{margin:0;padding:7px 20px 9px;text-wrap:balance;background:#02080fe6;border-left:3px solid var(--c)}
+#log p{margin:0;padding:7px 20px 9px;text-wrap:pretty;background:#02080fe6;border-left:3px solid var(--c)}
 #log b{display:block;font-weight:600;font-size:14px;line-height:1.35;color:var(--c)}
 #log .hot{border-color:var(--hot)}#log .hot b{color:var(--hot)}
-#ords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,290px);justify-content:center;gap:10px}
-#ords button{position:relative;min-height:74px;padding:11px 14px 12px 46px;text-align:left;background:var(--glass);border:1px solid var(--edge);border-top:2px solid var(--c);transition:background .2s,transform .2s;animation:in .45s backwards;align-content:center}
+#ords{width:min(50vw,900px);justify-self:center;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,290px);justify-content:center;gap:10px}
+#ords button{position:relative;height:var(--oh);padding:4px 12px 5px 44px;overflow:hidden;text-align:left;background:var(--glass);border:1px solid var(--edge);border-top:2px solid var(--c);transition:background .2s,transform .2s;animation:in .45s backwards;align-content:center}
 .live #ords button{pointer-events:auto}
 #ords button:hover:not(:disabled){background:#12405ae6;transform:translateY(-4px)}
 [data-pos=strike] #ords button:hover:not(:disabled){background:#4a2810e6}
 #ords button:active:not(:disabled){transform:translateY(0)}
 #ords button:disabled{cursor:default}#ords button:disabled>*{opacity:.6}
-#ords strong{display:block;font-weight:600;font-size:19px;line-height:1.25}#ords small{font-size:15px;color:#c6dbe6;display:block;line-height:1.35;margin-top:2px}
+#ords strong{display:block;font-weight:600;font-size:clamp(16px,1.05vw,19px);line-height:1.25}#ords small{font-size:clamp(14px,.82vw,15px);color:#c6dbe6;display:block;line-height:1.35;margin-top:2px}
 #ords kbd{position:absolute;left:14px;top:9px;font:inherit;font-weight:600;font-size:27px;line-height:1.1;color:var(--c)}#ords kbd.w{font-size:15px;left:9px;top:13px}
 #ords i{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);opacity:1!important}
 @keyframes in{from{opacity:0;translate:0 26px}}
 
+#tip{transform:translate(-50%,calc(-100% - 8px));padding:5px 14px 7px;text-align:center;white-space:nowrap;background:#02080feb;border-top:2px solid var(--c);pointer-events:none;z-index:3!important}#tip b{display:block;font-size:14px;font-weight:600;color:var(--c);line-height:1.3}#tip span{font-size:17px;font-weight:600;line-height:1.3}
+#pw{display:none}
+#wings:not([hidden])~#low #log{bottom:calc(var(--oh) + 30px);pointer-events:none}#wings:not([hidden])~#low #log p{animation:gone .8s 8s forwards}@keyframes gone{to{opacity:0}}
 #pos{right:clamp(14px,2.4vw,44px);bottom:clamp(12px,2.6vh,28px);display:flex;gap:6px}
 #pos button{display:grid;justify-items:center;width:74px;padding:6px 0 5px;color:var(--dim);font-size:16px;font-weight:500;background:var(--glass);border:1px solid var(--edge);transition:color .3s,background .3s}
 #pos svg{width:46px;height:46px;overflow:visible}
@@ -71,17 +74,17 @@ main>div{position:absolute;z-index:2}
 #end ol{margin:0 0 20px;padding:0 0 0 1.4em;font-size:17px}#end ol li{margin:0 0 5px}#end ol span{color:var(--gold);margin-left:.8em}
 #end button{min-height:52px;padding:0 34px;font-size:19px;font-weight:600;color:#02101a;background:var(--ice)}#end button:hover{background:#fff}
 
-@media(max-width:1280px) and (min-aspect-ratio:1/1){#low{width:min(94vw,860px)}#log{max-width:calc(94vw - 520px)}#wings,#pos{bottom:calc(clamp(12px,2.6vh,28px) + 96px)}#wings button{width:78px;min-height:66px;padding:6px 8px;grid-template-columns:1fr}#wings b{font-size:21px;order:0}#wings em{line-height:1.2}#pos button{width:66px}}
-@media(max-height:620px) and (min-aspect-ratio:1/1){#ords button{min-height:56px;padding-block:6px}#ords small{font-size:14px}#ords strong{font-size:17px}#pos svg{width:34px;height:34px}#wings,#pos{bottom:84px}#log p{padding-block:3px 5px}}
+@media(max-width:1500px) and (min-aspect-ratio:1/1){#ords{width:min(96vw,1160px)}#wings,#pos{bottom:calc(clamp(10px,2.2vh,26px) + clamp(52px,7.6vh,84px) + 12px)}#wings button{width:74px;min-height:58px;padding:5px 8px;grid-template-columns:1fr}#wings b{font-size:20px;order:0}#wings em{line-height:1.2}#pos button{width:58px;font-size:15px;padding:3px 0}#pos svg{width:34px;height:34px}#wings:not([hidden])~#low #log{bottom:calc(var(--oh) + 90px)}}
+@media(max-height:560px) and (min-aspect-ratio:1/1){#ords small{display:none}#low{--oh:40px}#log{font-size:15px}#log b{font-size:13px}#pos,#pw{display:flex;gap:3px;bottom:104px}#pw{right:calc(clamp(14px,2.4vw,44px) + 164px)}#pos svg{display:none}#pos button,#pw button{width:48px;min-height:34px;height:34px;padding:0;font-size:14px;background:var(--glass);border:1px solid var(--edge);color:var(--dim)}#pos button[aria-pressed=true]{color:#fff;border-color:var(--c)}#pw b{display:block;font-size:9px;letter-spacing:-1px;color:var(--c);line-height:12px}#pw em{display:block;font-style:normal;color:#fff;line-height:17px}}
 @media(max-aspect-ratio:1/1){
  #read{clip-path:none;height:auto;width:auto;overflow:visible;display:flex;gap:16px;left:14px;top:8px}
  #read b{display:block;font-weight:600;font-size:23px;line-height:1.05}#read span{font-size:14px;color:var(--dim)}#read i{display:block;height:2px;background:var(--c);margin-top:3px;transform-origin:0 0}
  #tools{right:2px;top:2px}#tools button{padding:0 6px;min-width:40px}
- #low{left:0;right:0;transform:none;width:auto;padding:0 14px;bottom:14px;gap:10px}
+ #low{left:0;right:0;height:auto;grid-template-columns:minmax(0,1fr);padding:0 14px;bottom:14px;gap:10px}
  #goal{clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;left:14px;right:14px;top:62px;text-align:center;font-size:17px;font-weight:600;line-height:1.3;color:var(--gold);text-shadow:0 0 8px #000,0 0 3px #000}
- #log{font-size:17px}#log p{padding:6px 14px 8px}
- #ords{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr;gap:8px}#ords:has(button:nth-child(4)){grid-template-columns:1fr 1fr}#ords button{min-height:52px;padding:7px 12px 8px 46px}#ords strong{font-size:18px}#ords kbd{top:8px}#ords kbd.w{top:11px}
- #pos,#wings{bottom:auto;top:52%}#pos{right:14px}#wings{left:14px}
+ #log,#wings:not([hidden])~#low #log{position:static;justify-self:center;width:auto;max-width:100%;text-align:center;font-size:17px}#log p{padding:6px 14px 8px}
+ #ords{width:auto;justify-self:stretch;grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr;gap:8px}#ords:has(button:nth-child(3)){grid-template-columns:1fr 1fr}#ords button{height:auto;min-height:52px;padding:6px 10px 7px 40px}#ords strong{font-size:17px}#ords small{font-size:14px}#ords kbd{top:8px}#ords kbd.w{top:11px}
+ #pos,#wings,#pw{bottom:auto;top:58.5%}#pw{display:flex;gap:4px;left:14px}#pw button{width:52px;min-height:58px;background:var(--glass);border:1px solid var(--edge);color:var(--dim)}#pw b{display:block;font-size:11px;letter-spacing:-1px;color:var(--c);line-height:1.6}#pw em{font-style:normal;font-size:14px;font-weight:500;color:#fff}#wings:not([hidden])~#pw{top:50.5%}#pos{right:14px}#wings{left:14px}
  #pos button{width:52px;font-size:14px;padding:4px 0}#pos svg{width:32px;height:32px}
  #wings{gap:4px}#wings button{width:58px;min-height:60px;padding:5px 6px;grid-template-columns:1fr}#wings b{font-size:18px;order:0}#wings em{font-size:14px;line-height:1.2}#wings svg{height:5px}
 }
@@ -97,6 +100,8 @@ main>div{position:absolute;z-index:2}
  <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="music">关配乐</button><button id="full">全屏</button></div>
  <div id="wings" class="ui" role="group" aria-label="选择编队" hidden></div>
  <div id="pos" class="ui" role="group" aria-label="舰队姿态"></div>
+ <div id="pw" class="ui" role="group" aria-label="能源分配"></div>
+ <div id="tip" hidden><b></b><span></span></div>
  <div id="low" class="ui"><div id="log" aria-live="polite" title="点击或按回车，跳到下一句"></div><div id="ords"></div></div>
  <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><button id="go">点亮控制室</button></div>
  <div id="end" hidden role="dialog" aria-label="航行日志"></div>
@@ -105,6 +110,7 @@ main>div{position:absolute;z-index:2}
 <script src="view.js"></script>
 <script src="encounters.js"></script>
 <script src="voyage.js"></script>
+<script src="consoles.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

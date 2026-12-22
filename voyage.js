@@ -32,10 +32,10 @@ window.makeVoyage = kit => {
 
   function choose(k) { if (!reach().includes(k) || pick === k) return; pick = k; Snd.tick(); menu(); }
   function menu() {
-    const s = S(), r = reach(), q = info(pick), c = cost(s.node, pick), L = [{ t: `前往${q.n}`, h: `花 ${c} 天，信号还剩 ${Math.max(0, s.days - c)} 天`, f: () => pend = { go: pick } }];
-    if (r.length > 1) L.push({ t: '看另一条路', h: r.filter(k => k !== pick).map(k => info(k).n).join('、'), f: () => choose(r[(r.indexOf(pick) + 1) % r.length]) });
-    if (!s.scouted && s.node !== 'start') L.push({ t: '派侦察组前出', h: '40 架无人机不返航，先看清信号源', f: () => pend = { scout: 1 } });
-    if (s.hull < 80) L.push({ t: '停下来维修', h: '花 1 天，舰体恢复 25%', f: () => pend = { fix: 1 } });
+    const s = S(), r = reach(), q = info(pick), c = cost(s.node, pick), L = [{ t: `前往${q.n}`, h: `花 ${c} 天，信号还剩 ${Math.max(0, s.days - c)} 天`, st: 'nav', f: () => pend = { go: pick } }];
+    if (r.length > 1) L.push({ t: '看另一条路', h: r.filter(k => k !== pick).map(k => info(k).n).join('、'), st: 'xo', f: () => choose(r[(r.indexOf(pick) + 1) % r.length]) });
+    if (!s.scouted && s.node !== 'start') L.push({ t: '派侦察组前出', h: '花 40 架无人机，看清信号源', st: 'tactical', f: () => pend = { scout: 1 } });
+    if (s.hull < 80) L.push({ t: '停下来维修', h: '花 1 天，舰体恢复 25%', st: 'engine', f: () => pend = { fix: 1 } });
     setOrders(L);
   }
   async function map() {
@@ -62,9 +62,9 @@ window.makeVoyage = kit => {
   const near = () => { const g = tool.aim; return 100 * Math.exp(-(Math.abs(tool.me.m - g.m) * 3.4 + Math.abs(tool.me.c - g.c) * 3.4 * Math.min(1, g.m * 3))); };
   async function run(k) {
     const s = S(); let quit = false; s.an.used.push(k); if (s.pos === 'open') s.an.exp++; let ok = true;
-    if (k === 'signal') { goal('左右改疏密，上下改高低，让两层波重合'); setOrders([{ t: '就用现在的结果', h: '匹配不足，可能什么都听不出来', f: () => quit = true }]); s.sigSet = 0; ok = await kit.tune(() => quit) >= 60; }
-    if (k === 'grav') { tool = { k, me: { c: .25, m: .55 }, aim: D().sense[truth()].grav }; hold = 0; goal('左右移动质量，上下改大小，让白线贴合橙线'); setOrders([{ t: '就用现在的结果', h: '贴合不足，可能看不出来', f: () => quit = true }]); await until(() => hold > .9 || quit); ok = near() >= 60; }
-    if (k === 'track') { tool = { k, u: 1, to: 1, seen: new Uint8Array(40), found: [], tr: D().sense[truth()].track }; goal('拖动底部时间轴，把过去十天看完'); setOrders([{ t: '停止回放', h: '没看完，可能漏掉什么', f: () => quit = true }]); await until(() => quit || tool.seen.every(Boolean)); ok = tool.seen.reduce((a, b) => a + b, 0) >= 38; if (ok) await wait(.8); }
+    if (k === 'signal') { goal('左右改疏密，上下改高低，让两层波重合'); setOrders([{ t: '就用现在的结果', h: '匹配不足，可能什么都听不出来', st: 'signal', f: () => quit = true }]); s.sigSet = 0; ok = await kit.tune(() => quit) >= 60; }
+    if (k === 'grav') { tool = { k, me: { c: .25, m: .55 }, aim: D().sense[truth()].grav }; hold = 0; goal('左右移动质量，上下改大小，让白线贴合橙线'); setOrders([{ t: '就用现在的结果', h: '贴合不足，可能看不出来', st: 'grav', f: () => quit = true }]); await until(() => hold > .9 || quit); ok = near() >= 60; }
+    if (k === 'track') { tool = { k, u: 1, to: 1, seen: new Uint8Array(40), found: [], tr: D().sense[truth()].track }; goal('拖动底部时间轴，把过去十天看完'); setOrders([{ t: '停止回放', h: '没看完，可能漏掉什么', st: 'nav', f: () => quit = true }]); await until(() => quit || tool.seen.every(Boolean)); ok = tool.seen.reduce((a, b) => a + b, 0) >= 38; if (ok) await wait(.8); }
     tool = null; setOrders([]); goal(''); if (ok) { s.an.ev[k] = truth(); Snd.key(); await say('伊莎', D().clue[k][truth()].say); } else { s.an.ev[k] = ''; await say('伊莎', '太乱了，这次读不出东西。时间已经花掉了。'); }
   }
   async function enc() {
@@ -73,12 +73,12 @@ window.makeVoyage = kit => {
     let act = null, told = false;
     while (left() > 0 && s.an.used.length < KEYS.length) {
       act = null; goal(d.ask); if (!told) { told = true; line('沈砚', `护卫阵形下来得及查两样。展开能多查一样，但更容易挨打。`); }
-      setOrders([...KEYS.map(k => ({ t: TOOL[k][0], h: s.an.used.includes(k) ? s.an.ev[k] ? d.clue[k][s.an.ev[k]].t : '没有读出结果' : TOOL[k][1], f: () => act = k, live: () => ({ off: s.an.used.includes(k) || left() < 1 }) })), { t: '不查了，下令', h: '用手上的证据做决定', f: () => act = 'go' }]);
+      setOrders([...KEYS.map(k => ({ t: TOOL[k][0], h: s.an.used.includes(k) ? s.an.ev[k] ? d.clue[k][s.an.ev[k]].t : '没有读出结果' : TOOL[k][1], st: k === 'track' ? 'nav' : k, f: () => act = k, live: () => ({ off: s.an.used.includes(k) || left() < 1 }) })), { t: '不查了，下令', h: '用手上的证据做决定', st: 'xo', f: () => act = 'go' }]);
       await until(() => act || left() < 1); setOrders([]); if (!act || act === 'go') break; await run(act);
     }
     goal('下令'); s.an.ready = true; line('沈砚', s.an.used.length ? '能查的就这些。请下令。' : '什么都没查。您确定吗，舰长？');
     const i = await ask(d.orders), o = d.orders[i], r = o.out[truth()]; await wait(.5);
-    if (r.dmg) { const n = Math.round(r.dmg * { open: 1.35, guard: .6, strike: .85 }[s.pos] + s.an.exp * 4); kit.posture('strike', true); Snd.alarm(); s.shield = 0; kit.hurt(n, true); kit.lose(n * 3); goal('遭到伏击'); }
+    if (r.dmg) { const n = Math.round(r.dmg * { open: 1.35, guard: .6, strike: .85 }[s.pos] * (1.2 - .1 * s.pw.shield) + s.an.exp * 4); kit.posture('strike', true); Snd.alarm(); s.shield = 0; kit.hurt(n, true); kit.lose(n * 3); goal('遭到伏击'); }
     for (const l of r.say) await say(...l); if (s.hull <= 0) { s.log.push({ e: s.enc, t: r.log }); return kit.end('lost'); }
     if (r.dmg) await say('老葛', `舰体还剩 ${Math.round(s.hull)}%。${s.an.exp ? '刚才全队展开着，挨得更重。' : '还好队形收得紧。'}`);
     if (r.days) s.days -= r.days; if (r.dr) s.dr = clamp(s.dr + r.dr, 0, 1200); if (r.save) s.saved += r.save; if (r.flag) s.flags[r.flag] = 1;
