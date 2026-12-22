@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic, ray-traced control room in front of one giant curved display wall and commands a fleet from it: draws routes for swarms of over a thousand drones, tunes an unknown signal, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator, swarm strategy and short story game.">
+<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic, ray-traced control room in front of one giant curved display wall and leads a short voyage from it: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings and hidden truths that change each run. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator, swarm strategy and short story game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -30,7 +30,7 @@ main>div{position:absolute;z-index:2}
 #log p{margin:0;padding:7px 20px 9px;text-wrap:balance;background:#02080fe6;border-left:3px solid var(--c)}
 #log b{display:block;font-weight:600;font-size:14px;line-height:1.35;color:var(--c)}
 #log .hot{border-color:var(--hot)}#log .hot b{color:var(--hot)}
-#ords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,300px);justify-content:center;gap:10px}
+#ords{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,290px);justify-content:center;gap:10px}
 #ords button{position:relative;min-height:74px;padding:11px 14px 12px 46px;text-align:left;background:var(--glass);border:1px solid var(--edge);border-top:2px solid var(--c);transition:background .2s,transform .2s;animation:in .45s backwards;align-content:center}
 .live #ords button{pointer-events:auto}
 #ords button:hover:not(:disabled){background:#12405ae6;transform:translateY(-4px)}
@@ -68,6 +68,7 @@ main>div{position:absolute;z-index:2}
 #end dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin:24px 0;padding:14px 0;border-block:1px solid #a6e0ff33}
 #end dt{font-size:15px;color:var(--dim)}#end dd{margin:0;font-size:34px;font-weight:600;line-height:1.15;color:var(--gold)}
 #end ul{display:flex;flex-wrap:wrap;gap:6px 24px;list-style:none;margin:0 0 20px;padding:0;color:#8299a6}#end li.on{color:#fff}#end li.on::before{content:"";display:inline-block;width:8px;height:8px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 0}
+#end ol{margin:0 0 20px;padding:0 0 0 1.4em;font-size:17px}#end ol li{margin:0 0 5px}#end ol span{color:var(--gold);margin-left:.8em}
 #end button{min-height:52px;padding:0 34px;font-size:19px;font-weight:600;color:#02101a;background:var(--ice)}#end button:hover{background:#fff}
 
 @media(max-width:1280px) and (min-aspect-ratio:1/1){#low{width:min(94vw,860px)}#log{max-width:calc(94vw - 520px)}#wings,#pos{bottom:calc(clamp(12px,2.6vh,28px) + 96px)}#wings button{width:78px;min-height:66px;padding:6px 8px;grid-template-columns:1fr}#wings b{font-size:21px;order:0}#wings em{line-height:1.2}#pos button{width:66px}}
@@ -79,7 +80,7 @@ main>div{position:absolute;z-index:2}
  #low{left:0;right:0;transform:none;width:auto;padding:0 14px;bottom:14px;gap:10px}
  #goal{clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;left:14px;right:14px;top:62px;text-align:center;font-size:17px;font-weight:600;line-height:1.3;color:var(--gold);text-shadow:0 0 8px #000,0 0 3px #000}
  #log{font-size:17px}#log p{padding:6px 14px 8px}
- #ords{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr;gap:8px}#ords button{min-height:52px;padding:7px 12px 8px 46px}#ords strong{font-size:18px}#ords kbd{top:8px}#ords kbd.w{top:11px}
+ #ords{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:1fr;gap:8px}#ords:has(button:nth-child(4)){grid-template-columns:1fr 1fr}#ords button{min-height:52px;padding:7px 12px 8px 46px}#ords strong{font-size:18px}#ords kbd{top:8px}#ords kbd.w{top:11px}
  #pos,#wings{bottom:auto;top:52%}#pos{right:14px}#wings{left:14px}
  #pos button{width:52px;font-size:14px;padding:4px 0}#pos svg{width:32px;height:32px}
  #wings{gap:4px}#wings button{width:58px;min-height:60px;padding:5px 6px;grid-template-columns:1fr}#wings b{font-size:18px;order:0}#wings em{font-size:14px;line-height:1.2}#wings svg{height:5px}
@@ -102,6 +103,8 @@ main>div{position:absolute;z-index:2}
 </main>
 <script src="three.min.js"></script>
 <script src="view.js"></script>
+<script src="encounters.js"></script>
+<script src="voyage.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
