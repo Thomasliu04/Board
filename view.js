@@ -192,18 +192,32 @@ const View = (() => {
 
 
   /* ================= 看板与控制室 ================= */
-  const BW = 1440, BH = 417.6, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hud = mk(2880, 836), desk = mk(1536, 384), lamp = mk(320, 200); desk.dirty = lamp.dirty = true;
+  const BW = 1440, BH = 417.6, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hud = mk(2880, 836), desk = mk(3072, 768), lamp = mk(320, 200); desk.dirty = lamp.dirty = true;
   const aniso = R ? Math.min(8, R.capabilities.getMaxAnisotropy()) : 1, gl2 = R && R.capabilities.isWebGL2, live = c => { const t = new T.CanvasTexture(c); t.premultiplyAlpha = true; t.anisotropy = aniso; t.generateMipmaps = gl2; t.minFilter = gl2 ? T.LinearMipmapLinearFilter : T.LinearFilter; return t; }, hudT = live(hud), deskT = live(desk), glowT = new T.CanvasTexture(lamp); glowT.generateMipmaps = false; glowT.minFilter = T.LinearFilter;
-  const plates = {}, wantT = { scr: 'plate-scr.jpg', mon: 'plate-mon.jpg', cool: 'plate-cool.jpg', warm: 'plate-warm.jpg', mask: 'mask.png', planet: 'planet.webp' };
-  let loaded = false;
-  const ready = !R ? Promise.resolve() : Promise.all(Object.entries(wantT).map(([k, u]) => new Promise(r => { const t = new T.Texture(), i = new Image(); i.onload = () => { t.image = i; t.premultiplyAlpha = k === 'planet'; t.generateMipmaps = gl2 && k === 'planet'; t.minFilter = t.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter; if (k === 'planet') t.anisotropy = aniso; t.needsUpdate = true; plates[k] = t; r(); }; i.onerror = () => { plates[k] = t; r(); }; i.src = u; }))).then(() => { for (const k of ['scr', 'mon', 'cool', 'warm', 'mask']) roomP.uniforms[k].value = plates[k]; planetM.map = plates.planet; planetM.needsUpdate = true; planet.visible = !!plates.planet.image; loaded = true; });
+  /* 两档画质：先载入标准底图（2560 宽），屏幕像素够多时再在后台换成 4K（hd/ 下，3840 宽），看板图层也跟着加密。
+     右上角可以手动切换，选择会记住 */
+  const FILES = { scr: 'plate-scr.jpg', mon: 'plate-mon.jpg', cool: 'plate-cool.jpg', warm: 'plate-warm.jpg', mask: 'mask.png', planet: 'planet.webp' }, sets = {};
+  const can4k = !!R && gl2 && R.capabilities.maxTextureSize >= 4096; let loaded = false, want = '', using = '', hq = false;
+  try { want = localStorage.getItem('wangshu-quality') || ''; } catch (e) { }
+  const auto4k = () => want ? want === '4k' : !navigator.connection?.saveData && innerWidth > innerHeight && innerWidth * Math.min(devicePixelRatio, 2) > 2100;
+  const fetchSet = dir => sets[dir] ||= Promise.all(Object.entries(FILES).map(([k, u]) => new Promise(r => { const t = new T.Texture(), i = new Image(), end = () => r([k, t]); t.premultiplyAlpha = k === 'planet'; t.generateMipmaps = gl2; t.minFilter = gl2 ? T.LinearMipmapLinearFilter : T.LinearFilter; t.anisotropy = k === 'planet' ? aniso : 1; i.onload = () => { t.image = i; t.needsUpdate = true; end(); }; i.onerror = end; i.src = dir + u; }))).then(Object.fromEntries);
+  const wear = (p, dir) => { for (const k of ['scr', 'mon', 'cool', 'warm', 'mask']) roomP.uniforms[k].value = p[k]; planetM.map = p.planet; planetM.needsUpdate = true; planet.visible = !!p.planet.image; loaded = true; using = dir; };
+  const free = async dir => { const p = await sets[dir]; delete sets[dir]; if (p) Object.values(p).forEach(t => t.dispose()); };
+  async function quality() {
+    const up = can4k && auto4k(); if (up === hq && using === (up ? 'hd/' : '')) return; hq = up; api.onquality && api.onquality(); hud.width = up ? 3840 : 2880; hud.height = Math.round(hud.width * .29); hudT.dispose(); size();
+    const dir = up ? 'hd/' : '', p = await fetchSet(dir); if (hq !== up) return;
+    if (Object.values(p).some(t => !t.image)) { delete sets[dir]; if (up) { hq = false; api.onquality && api.onquality(); hud.width = 2880; hud.height = 836; hudT.dispose(); size(); } return; }   // 4K 没载成，就留在标准画质
+    for (const t of Object.values(p)) { if (dir) await new Promise(requestAnimationFrame); R.initTexture(t); }   // 逐帧上传，免得卡一下
+    if (hq !== up || using === dir) return; const old = using; wear(p, dir); seen = 0; slow = .016; if (old !== dir) free(old);
+  }
+  const ready = !R ? Promise.resolve() : fetchSet('').then(p => { wear(p, ''); quality(); });
 
   // Blender 场景里的相机、巨幕圆柱和舰长台，着色器和指针换算共用
-  const TX = 18 / 23.5, TY = TX * .625, CAM = [0, -8.4, 3.5], fy = 23.4 / Math.hypot(23.4, .05), fz = .05 / Math.hypot(23.4, .05), RAD = 15, HA = 56 * PI / 180, Z0 = 1.55, ZH = 2 * HA * RAD * .29, SL = Math.atan2(.14, .72), CS = Math.cos(SL), SN = Math.sin(SL), DO = [0, -8.4 + 3.75, 3.5 - 1.15 - .934];
-  const DESK = [[-1.07, -.49, -.16, .26], [-.39, .39, -.23, .27], [.49, 1.07, -.16, .26]];
+  const TX = 18 / 23.5, TY = TX * .625, CAM = [0, -8.4, 3.5], fy = 23.4 / Math.hypot(23.4, .05), fz = .05 / Math.hypot(23.4, .05), RAD = 15, HA = 56 * PI / 180, Z0 = 1.55, ZH = 2 * HA * RAD * .29, SL = Math.atan2(.138, .72), CS = Math.cos(SL), SN = Math.sin(SL), DO = [0, -8.4 + 3.75, 3.5 - 1.15 - .9495], DZ = .0024;
+  const DESK = [[-1.06, -.54, -.04, .32], [-.37, .37, -.13, .32], [.54, 1.06, -.04, .32]];   // 舰长台三块屏在台面上的左、右、下、上
   const cast = (px, py) => { // 底图坐标（0..1，左下原点）
     const x = (px * 2 - 1) * TX, y = (py * 2 - 1) * TY, d = [x, fy - y * fz, fz + y * fy], a = d[0] * d[0] + d[1] * d[1], b = CAM[1] * d[1], t = (-b + Math.sqrt(b * b - a * (CAM[1] * CAM[1] - RAD * RAD))) / a;
-    const u = (Math.atan2(d[0] * t, CAM[1] + d[1] * t) + HA) / (2 * HA), v = (CAM[2] + d[2] * t - Z0) / ZH, oy = CS * DO[1] + SN * DO[2], oz = -SN * DO[1] + CS * DO[2], dy = CS * d[1] + SN * d[2], dz = -SN * d[1] + CS * d[2], k = (.004 - oz) / dz;
+    const u = (Math.atan2(d[0] * t, CAM[1] + d[1] * t) + HA) / (2 * HA), v = (CAM[2] + d[2] * t - Z0) / ZH, oy = CS * DO[1] + SN * DO[2], oz = -SN * DO[1] + CS * DO[2], dy = CS * d[1] + SN * d[2], dz = -SN * d[1] + CS * d[2], k = (DZ - oz) / dz;
     return { u, v, dx: d[0] * k, dy: oy + dy * k, dk: k > 0 };
   };
 
@@ -224,7 +238,7 @@ const View = (() => {
     vec3 c=cs*(L.x+bc*3.)+cm*L.y*(.82+.3*fl)+cc*(L.z+bc*.12)+cw*L.w;
     // 被点亮的席位：小屏和灯带更亮，桌面也跟着受光
     vec3 gs=texture2D(sta,p).rgb;c+=gs*(cm*8.+cc*5.+cw*3.+.035);
-    vec4 m=texture2D(mask,p);c*=1.-.85*m.r;
+    vec4 m=texture2D(mask,p);c*=1.-max(.96*m.r,m.g);
     vec2 q=(p*2.-1.)*vec2(${f1(TX)},${f1(TY)});vec3 d=vec3(q.x,${f1(fy)}-q.y*${f1(fz)},${f1(fz)}+q.y*${f1(fy)});
     if(m.r>.004){
      float a=dot(d.xy,d.xy),b=${f1(CAM[1])}*d.y,k=(-b+sqrt(max(0.,b*b-a*${f1(CAM[1] ** 2 - RAD * RAD)})))/a;
@@ -233,8 +247,8 @@ const View = (() => {
      c+=(lin(s)+.0012)*gain*m.r;
     }
     if(m.g>.004){
-     float oy=${f1(CS * DO[1] + SN * DO[2])},oz=${f1(-SN * DO[1] + CS * DO[2])},dy=${f1(CS)}*d.y+${f1(SN)}*d.z,dz=${f1(-SN)}*d.y+${f1(CS)}*d.z,k=(.004-oz)/dz;vec2 l=vec2(d.x*k,oy+dy*k);
-     float i=l.x<-.44?0.:l.x>.44?2.:1.;vec2 h=i==1.?vec2((l.x+.39)/.78,(l.y+.23)/.5):vec2((l.x+(i==0.?1.07:-.49))/.58,(l.y+.16)/.42);h=clamp(h,.004,.996);
+     float oy=${f1(CS * DO[1] + SN * DO[2])},oz=${f1(-SN * DO[1] + CS * DO[2])},dy=${f1(CS)}*d.y+${f1(SN)}*d.z,dz=${f1(-SN)}*d.y+${f1(CS)}*d.z,k=(${f1(DZ)}-oz)/dz;vec2 l=vec2(d.x*k,oy+dy*k);
+     float i=l.x<-.45?0.:l.x>.45?2.:1.;vec4 e=${DESK.map((q, i) => (i < 2 ? `i==${i}.?` : '') + `vec4(${q.map(f1)})`).join(':')};vec2 h=(l-e.xz)/(e.yw-e.xz);h=clamp(h,.004,.996);
      vec4 s=texture2D(desk,vec2((i+h.x)/3.,h.y));c+=(lin(s.rgb)+.002)*dkc*m.g;
     }
     if(fade>0.)c*=smoothstep(0.,fade,p.y);
@@ -257,14 +271,14 @@ const View = (() => {
   let shake = 0, time = 0, W = 1, H = 1, tall = 1, ex = .8, grid = 0, mood = 'open', slow = 0, seen = 0, st = 4, narrow = false, ps = 1, push = 1, K = 1, span = [330, 1110]; const v = new T.Vector3();
   const C = { f: new T.Vector3(0, 1, 0), d: 46, p: .1, y: 0 }, G = { f: new T.Vector3(0, 1, 0), d: 46, p: .1, y: 0, zoom: 1, oy: 0, op: 0 };
   // 灯光：看板光、小屏、灯带、顶灯的强度，灯带偏色，灯带转红的程度
-  const MOOD = { open: [1.1, 1, 1.12, 1.7, [1.02, 1, .97], 0], guard: [1, .95, .72, .5, [.72, .95, 1.12], 0], strike: [.85, .8, .8, .12, [1, 1, 1], 1] }, on = [0, 1, 1, 1, 1], now = { L: [1, 1, 1, 1], tint: [1, 1, 1], red: 0, gain: 1 }, burst = new T.Color(0, 0, 0); let burstK = 0;
+  const MOOD = { open: [1.05, 1, 1.08, 1.25, [1, 1, 1], 0], guard: [1, .95, .72, .5, [.72, .95, 1.12], 0], strike: [.9, .9, .85, .2, [1, 1, 1], 1] }, on = [0, 1, 1, 1, 1], now = { L: [1, 1, 1, 1], tint: [1, 1, 1], red: 0, gain: 1 }, burst = new T.Color(0, 0, 0); let burstK = 0;
   const Pl = { x: 0, y: 0, w: 1, h: 1 }, Q0 = { x: 0, y: 0, w: 1, h: 1 };
   function size() {
     const b = cv.parentElement.getBoundingClientRect(); W = b.width; H = b.height; if (!W || !H) return; narrow = W < H;
     Q0.w = narrow ? Math.max(W, H * 1.44) : W; Q0.h = Q0.w * .625; Q0.x = (W - Q0.w) / 2; Q0.y = narrow ? H * .3 - Q0.h * .408 : Math.max(-Q0.h * .055, Math.min(0, (H - Q0.h) / 2)); Object.assign(Pl, Q0); K = Math.min(1.6, Math.max(1, 1440 / Q0.w));
     span = narrow ? [Math.max(0, api.board(0, Q0.y + Q0.h * .36).x) + 10, Math.min(BW, api.board(W, Q0.y + Q0.h * .36).x) - 10] : [330, 1110];
     tall = Math.max(1, Math.min(2.1, 1.35 / ((span[1] - span[0]) / BH))); cam.aspect = BW / BH; cam.setViewOffset(BW, BH, 0, BH * .03, BW, BH); cam.updateProjectionMatrix();
-    if (!R) return; const pr = Math.min(devicePixelRatio, 1.75) * scale; R.setPixelRatio(pr); R.setSize(W, H, false); const w = Math.round(W * pr), h = Math.round(H * pr), bw = Math.round(Math.min(2880, Math.max(1000, Q0.w * pr * 1.12))), bh = Math.round(bw * BH / BW);
+    if (!R) return; const pr = Math.min(devicePixelRatio, hq ? 2 : 1.75) * scale; R.setPixelRatio(pr); R.setSize(W, H, false); const w = Math.round(W * pr), h = Math.round(H * pr), bw = Math.round(Math.min(hq ? 3840 : 2880, Math.max(1000, Q0.w * pr * 1.12))), bh = Math.round(bw * BH / BW);
     [main, brd, ...B.flat()].forEach(x => x && x.dispose()); main = rt(w, h); brd = rt(bw, bh, true); B = [4, 10, 28].map(k => [rt(w / k | 0, h / k | 0), rt(w / k | 0, h / k | 0)]); ps = bh / h; far.material.uniforms.h.value = bh * 1.2; stars.forEach((s, i) => { s.material.size = [2.6, 7, 13][i] * ps; }); dust.material.size = .34 * ps;
   }
   const ray = new T.Raycaster(), flat = new T.Plane(new T.Vector3(0, 1, 0), 0), mix = (a, b, k) => a + (b - a) * k;
@@ -274,7 +288,7 @@ const View = (() => {
     const f = finP.uniforms; f.m.value = main.texture; f.a.value = B[0][0].texture; f.b.value = B[1][0].texture; f.c.value = B[2][0].texture; f.t.value = time % 10; go(finP, null);
   }
   const api = {
-    BW, BH, hud, desk, glow: lamp, ready, get K() { return K; }, get narrow() { return narrow; }, area: () => span.slice(),
+    BW, BH, hud, desk, glow: lamp, ready, get HS() { return hud.width / BW; }, can4k, get hq() { return hq; }, setHq(v) { want = v ? '4k' : 'std'; try { localStorage.setItem('wangshu-quality', want); } catch (e) { } scale = 1; return quality(); }, get K() { return K; }, get narrow() { return narrow; }, area: () => span.slice(),
     rocks, wreck, guard, probe, flag, bolt, own, foe, SPREAD, slot: (form, j, n, s) => { FORM[form](slot, j, 0, n, s, form === 'drill' ? 0 : false, dir, up); return { x: slot.x, y: slot.y, z: slot.z }; }, V: T.Vector3, ok: !!R, calm,
     boom(p, c, s) { boom(p, c, s); burst.set(c); burstK = Math.min(2.2, burstK + s * .12); }, beam(a, b) { beam(a, b); burst.set(0xc8efff); burstK = 2.2; },
     kick: a => { if (!calm) shake = Math.min(1.4, shake + a); },
@@ -313,8 +327,8 @@ const View = (() => {
       Pl.w = Q0.w * z; Pl.h = Q0.h * z; Pl.x = ax + (Q0.x - ax) * z + sx; Pl.y = ay + (Q0.y - ay) * z + (Q0.y > -1 && !narrow ? Math.min(0, sy) : sy);
       U.place.value.set(Pl.x, Pl.y, Pl.w, Pl.h); U.vp.value.set(W, H); U.L.value.set(now.L[0] * on[4], now.L[1] * on[2], now.L[2] * on[1] * spark1 * mix(1, pulse, now.red), now.L[3] * on[3]); U.tint.value.fromArray(now.tint); U.red.value = now.red; U.gain.value = 2.7 * on[4]; U.dkc.value.setScalar(2 * on[2]); U.bc.value.set(burst.r, burst.g, burst.b).multiplyScalar(burstK); U.t.value = calm ? 0 : time; U.fade.value = Pl.y + Pl.h < H - 1 ? .16 : 0;
       hudT.needsUpdate = true; if (desk.dirty) { deskT.needsUpdate = true; desk.dirty = false; } if (lamp.dirty) { glowT.needsUpdate = true; lamp.dirty = false; } R.setRenderTarget(brd); R.clear(); R.render(scene, cam); U.brd.value = brd.texture; go(roomP, main); post();
-      // 跟不上时自动降低分辨率
-      if (dt > .001 && !document.hidden) { slow += (dt - slow) * .04; if (++seen > 90 && slow > .03 && scale > .55) { scale *= .8; seen = 0; slow = .016; size(); } }
+      // 跟不上时自动降低分辨率；自动选中的 4K 还跟不上，就退回标准画质
+      if (dt > .001 && !document.hidden) { slow += (dt - slow) * .04; if (++seen > 90 && slow > .03 && scale > .55) { scale *= .8; seen = 0; slow = .016; size(); if (hq && scale < .7 && want !== '4k') { want = 'std'; scale = 1; quality(); } } }
     }
   };
   new ResizeObserver(size).observe(cv.parentElement); size();

@@ -72,7 +72,8 @@ python3 -m http.server 8000
 - `musicroom.js`：音乐室
 - `consoles.js`：船员席位、能源和主炮按钮。命令用 `st` 字段标明归哪个席位
 - `view.js`：控制室合成、行星与舰队的实时画面、灯光和辉光。无人机的机型（`craftG`）和各阵形的阵位（`FORM`）也在这里，画面上一架代表十架
-- `plate-*.jpg`、`mask.png`、`planet.webp`：用 Blender 离线渲染的底图，按光源分层
+- `plate-*.jpg`、`mask.png`、`planet.webp`：用 Blender 离线渲染的底图，按光源分层，2560 宽
+- `hd/`：同一套底图的 4K 版（3840 宽）。屏幕像素够多时自动在后台换上，右上角可以手动切换
 - `render/`：生成底图的脚本和步骤
 - `music/`：四套原创配乐的成品、音符脚本和渲染步骤
 - `docs/INTERFACE.md`：`view.js` 与 `game.js` 之间的接口

@@ -9,7 +9,7 @@ window.makeConsoles = kit => {
     signal: { n: '信号台', who: '伊莎', p: LEFT.signal }, grav: { n: '重力台', who: '祁遥', p: LEFT.grav }, nav: { n: '领航台', who: '洛川', p: LEFT.nav },
     xo: { n: '大副台', who: '沈砚', p: flip(LEFT.nav) }, engine: { n: '轮机台', who: '老葛', p: flip(LEFT.grav) }, tactical: { n: '战术台', who: '凯德', p: flip(LEFT.signal) }
   };
-  const KEYROW = [[935, 1341, 160, 36], [1465, 1341, 230, 36]];   // 舰长台左右两排实体按键
+  const KEYROW = [[878, 1338, 162, 24], [1520, 1338, 165, 24]];   // 舰长台左右两排实体按键
   const lit = {}, hit = {}, keyLit = [0, 0]; for (const k in ST) lit[k] = hit[k] = 0;
   const tip = document.getElementById('tip'), g = View.glow.getContext('2d'), SX = View.glow.width / 2560, SY = View.glow.height / 1600; let over = '', link = '', shown = '', dark = true;
 

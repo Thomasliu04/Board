@@ -108,7 +108,7 @@ main>div{position:absolute;z-index:2}
 @media(max-aspect-ratio:1/1){
  #read{clip-path:none;height:auto;width:auto;overflow:visible;display:flex;gap:16px;left:14px;top:8px}
  #read b{display:block;font-weight:600;font-size:23px;line-height:1.05}#read span{font-size:14px;color:var(--dim)}#read i{display:block;height:2px;background:var(--c);margin-top:3px;transform-origin:0 0}
- #tools{right:2px;top:2px}#tools button{padding:0 5px;min-width:38px}#tools #full{display:none}
+ #tools{right:2px;top:2px}#tools button{padding:0 5px;min-width:38px}#tools #full,#tools #hq{display:none}
  #room:not([hidden]){display:flex;flex-direction:column}#room{max-height:47%;padding:10px 14px 14px}#room>*{flex:none}#mr-c{margin-top:8px}#mr-b{order:1}#mr-t{grid-template-columns:repeat(2,minmax(0,1fr))}#mr-t small{display:none}#mr-b{grid-template-columns:minmax(0,1fr)}#mr-b dl{margin-top:6px}#room button{padding:4px 11px}#room #mr-play{min-width:64px}#room #mr-s:empty{display:none}
  #low{left:0;right:0;height:auto;grid-template-columns:minmax(0,1fr);padding:0 14px;bottom:14px;gap:10px}
  #goal{clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;left:14px;right:14px;top:62px;text-align:center;font-size:17px;font-weight:600;line-height:1.3;color:var(--gold);text-shadow:0 0 8px #000,0 0 3px #000}
@@ -129,7 +129,7 @@ main>div{position:absolute;z-index:2}
  <div id="flash"></div>
  <div id="read" class="ui"><div><b id="t-hull">100</b><span>舰体</span><i id="b-hull"></i></div><div><b id="t-shield">100</b><span>护盾</span><i id="b-shield"></i></div><div><b id="t-dr">1200</b><span>无人机</span><i id="b-dr"></i></div></div>
  <div id="goal" class="ui" aria-live="polite"></div>
- <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="music">关配乐</button><button id="listen">音乐室</button><button id="full">全屏</button></div>
+ <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="music">关配乐</button><button id="listen">音乐室</button><button id="hq" title="切换画质。4K 更清楚，标准更流畅">标准画质</button><button id="full">全屏</button></div>
  <div id="wings" class="ui" role="group" aria-label="选择编队" hidden></div>
  <div id="pos" class="ui" role="group" aria-label="舰队姿态"></div>
  <div id="pw" class="ui" role="group" aria-label="能源分配"></div>

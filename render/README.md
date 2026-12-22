@@ -1,13 +1,18 @@
-# 控制室静帧（Blender 离线渲染）
-环境：Python 3.11，`pip install bpy==4.5.18`（Cycles CPU）。
-1. `planet.py 4800 16 space.png`：看板里的行星、环、卫星、星空（约 4 分钟，4 核）
-2. `screen.html?bg=space.png`：在上面叠加战术图层，画布导出 5760x1670 的 screen.png
-3. `room.py 1920 40 输出.png`：弧形看板、控制台、舰长台、灯光与相机
-模型、材质、贴图全部由脚本生成，没有外部素材。字体 Barlow Condensed、Noto Sans SC（SIL OFL）。
-脚本里的路径指向 /tmp/bl/r（本目录的软链接）和 /tmp/pk/f（npm 的 @fontsource 字体包），换机器时要重建。
+# 控制室（Blender 离线渲染，4K）
+环境：Python 3.11，`pip install bpy==4.5.18 pillow`（Cycles CPU）。脚本里的路径写死为 /tmp/bl/r（本目录的副本或软链接），字体用 npm 的 @fontsource/barlow-condensed 与 @fontsource-variable/noto-sans-sc，把 node_modules 链接到 /tmp/bl/r/F。
+模型、材质、贴图全部由脚本生成，没有外部素材。
 
-## 网页用的分层底图（v4）
-- `room.py 2560 56 目录 layers`：看板光、小屏、灯带、暖光四层，各自降噪，输出 EXR（约 18 分钟）
-- `room.py 2560 32 目录 mask`：遮罩，R 主看板，G 舰长台三块屏
-- `enc.py EXR目录 输出目录`：编码为 plate-*.jpg 和 mask.png，编码 y=(x/(1+x))^(1/2.2)，着色器里还原
-- `planet.py 2800 20 planet.webp alpha`：透明底的行星与完整的环
+## 共用素材
+1. `planet.py 5760 12 /tmp/bl/r/space2.png`：看板里的行星、环、卫星、星空
+2. `node shots.js mon`：工位小屏的界面与面板丝印字；`node shots.js screen`：叠好战术图层的主看板 screen2.png
+
+## 网页底图
+- `room.py 3840 64 目录 layers`：看板光、小屏、灯带、顶灯四层，画幅 16:10，各自降噪，输出 EXR（4 核约 40 分钟）
+- `room.py 3840 32 目录 mask`：遮罩，R 主看板，G 舰长台三块屏
+- `planet.py 3840 14 目录/planet.webp alpha`：透明底的行星与完整的环
+- `enc.py 目录 仓库/hd`：4K 底图；`enc.py 目录 仓库 2560`：标准底图。编码 y=(x/(1+x))^(1/2.2)，着色器里还原
+
+舰长台三块屏的位置同时写在 room.py（bezel / flat）和 view.js（SL、DO、DZ、DESK）里，要一起改；实体按键的位置在 consoles.js 的 KEYROW。
+
+## 静帧
+- `room.py 3840 72 输出.exr`，再 `grade.py 输出.exr 输出.png 3840 2160`。第四个参数 x0,x1,y0,y1 可以只渲一块区域看细节

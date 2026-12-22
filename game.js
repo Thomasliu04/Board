@@ -136,12 +136,12 @@ function drawSignal(g, x0, x1, K) {
 }
 
 /* ---------- 看板的固定版面：约每秒重画 8 次，存成一张图 ---------- */
-const side = document.createElement('canvas'); side.width = BW * 2; side.height = BH * 2; let goalT = '', story = 0;
+const side = document.createElement('canvas');  let goalT = '', story = 0;
 const NODES = [[.06, '收到信号'], [.27, '第一站'], [.5, '穿过碎石带'], [.72, '守卫应答'], [.93, '返航']];
 const at = () => S.done ? 1 : ({ start: .02, contact: .06, signal: .1, map: .12 + .13 * (S.seen.length - 1), enc: .12 + .13 * (S.seen.length - 1), belt: .38 + .12 * S.prog, detour: .46, guard: S.mode === 'stand' ? .64 : .55, fight: .72, peace: .84 }[S.scene] ?? .02);
 function drawSide() {
   const g = side.getContext('2d'), K = View.K, nar = View.narrow, [x0, x1] = View.area(), fight = war(), strike = S.pos === 'strike' && S.mode !== 'plan', C = strike ? GOLD : ICE;
-  g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, BW, BH);
+  if (side.width !== View.hud.width) { side.width = View.hud.width; side.height = View.hud.height; } g.setTransform(View.HS, 0, 0, View.HS, 0, 0); g.clearRect(0, 0, BW, BH);
   if (!nar) for (const [a, b] of [[0, x0 + 40], [BW, x1 - 40]]) { const q = g.createLinearGradient(a, 0, b, 0); q.addColorStop(0, 'rgba(0,6,14,.78)'); q.addColorStop(.72, 'rgba(0,6,14,.6)'); q.addColorStop(1, 'rgba(0,6,14,0)'); g.fillStyle = q; g.fillRect(Math.min(a, b), 0, Math.abs(b - a), BH); }
   g.globalCompositeOperation = 'lighter';
   g.strokeStyle = al(ICE, .26); g.lineWidth = .6; g.beginPath(); for (let x = 30; x < BW; x += 60) for (let y = 29; y < BH; y += 60) { g.moveTo(x - 2.4, y); g.lineTo(x + 2.4, y); g.moveTo(x, y - 2.4); g.lineTo(x, y + 2.4); } g.stroke();
@@ -174,7 +174,7 @@ function drawSide() {
 /* ---------- 看板上的战场标注：每帧重画 ---------- */
 let ptr = null;
 function drawHud() {
-  const g = View.hud.getContext('2d'), w = BW, h = BH, K = View.K, small = View.narrow, [x0, x1] = View.area(), s = 15 * K; g.setTransform(2, 0, 0, 2, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); if (!started) return;
+  const g = View.hud.getContext('2d'), w = BW, h = BH, K = View.K, small = View.narrow, [x0, x1] = View.area(), s = 15 * K; g.setTransform(View.HS, 0, 0, View.HS, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); if (!started) return;
   const txt = (t, x, y, c = ICE, z = s, wt = 500) => { g.font = font(z, wt); const X = clamp(x, x0 + 8, Math.max(x0 + 8, x1 - g.measureText(t).width - 8)), Y = clamp(y, 22 + 26 * K, h - 46); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(2,8,14,.72)'; g.lineWidth = 3.4; g.lineJoin = 'round'; g.strokeText(t, X, Y); g.fillStyle = al(c, 1); g.fillText(t, X, Y); g.globalCompositeOperation = 'lighter'; };
   const arc = (x, y, r, a, b, c, lw = 1, o = 1) => { g.strokeStyle = al(c, o); g.lineWidth = lw; g.beginPath(); g.arc(x, y, Math.max(1, r), a, b); g.stroke(); };
   const lead = (p, dx, dy, t, sub, c = ICE, big = 1) => { let x = p.x + dx, y = p.y + dy, l = dx < 0 ? -1 : 1; const z = s * big; g.font = font(z, 600); let tw = g.measureText(t).width; if (sub) { g.font = font(s * .88); tw = Math.max(tw, g.measureText(sub).width); } if (l > 0 && x + tw > x1 - 8) x = x1 - 8 - tw; if (l < 0 && x - tw < x0 + 8) x = x0 + 8 + tw; y = clamp(y, 30 + 40 * K, h - 50 - (sub ? s : 0)); stroke(g, [[p.x + dx * .25, p.y + (y - p.y) * .25], [x, y], [x + l * tw, y]], c, .85, .9); const X = l < 0 ? x - tw : x; txt(t, X, y - 5, c, z, 600); if (sub) txt(sub, X, y + s, c, s * .88); };
@@ -219,7 +219,7 @@ function drawHud() {
 
 /* ---------- 舰长台的三块屏 ---------- */
 function drawDesk() {
-  const g = View.desk.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#02070c'; g.fillRect(0, 0, 1536, 384); if (!started && !MR.on) { View.desk.dirty = true; return; }
+  const g = View.desk.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#02070c'; g.fillRect(0, 0, 1536, 384); if (!started && !MR.on) { View.desk.dirty = true; return; }
   const pos = MR.on ? MR.pos : S.pos, strike = pos === 'strike', col = strike ? GOLD : ICE, bar = (x, y, n, v, c, t) => { label(g, n, x, y, 44, WHT, .95, 'left', 600); label(g, t, x + 440, y + 4, 60, c, 1, 'right', 600); for (let i = 0; i < 26; i++) { g.fillStyle = al(c, i / 26 < v ? .95 : .15); g.fillRect(x + i * 17, y + 22, 11, 50); } };
   for (let i = 0; i < 3; i++) { g.strokeStyle = al(col, .4); g.lineWidth = 3; g.strokeRect(i * 512 + 8, 8, 496, 368); bracket(g, i * 512 + 256, 192, 248, col, 1, 6, 184); }
   if (MR.on) MR.desk(g); else if (!C.desk(g)) { bar(36, 96, '舰体', S.hull / 100, S.hull < 40 ? HOT : ICE, Math.ceil(S.hull) + '%'); bar(36, 262, '护盾', S.shield / 100, S.shield < 25 ? HOT : ICE, Math.round(S.shield) + '%'); }
@@ -415,7 +415,8 @@ const pause = () => { if (!started) return; paused = !paused; $('pause').textCon
 addEventListener('visibilitychange', () => Snd.hold(document.hidden || (MR.on ? !MR.playing : paused)));
 for (const id of ['listen', 'listen0']) $(id).onclick = listen;
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (started && !Snd.bus()) Snd.init(); }, true);   // 页面更新后直接续玩时，等第一次操作再出声
-$('pause').onclick = pause; $('mute').onclick = () => $('mute').textContent = Snd.mute() ? '开声音' : '静音';
+$('pause').onclick = pause;
+const hqName = () => { $('hq').textContent = View.hq ? '4K 画质' : '标准画质'; }; $('hq').hidden = !View.can4k; $('hq').onclick = () => View.setHq(!View.hq); View.onquality = hqName; hqName(); $('mute').onclick = () => $('mute').textContent = Snd.mute() ? '开声音' : '静音';
 $('music').onclick = () => $('music').textContent = Music.toggle() ? '关配乐' : '开配乐';
 $('full').onclick = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen(); p && p.catch(() => { $('full').hidden = true; }); } catch (e) { $('full').hidden = true; } };
 const H = $('gl'), touch = new Map(); let pinch = 0;
@@ -478,7 +479,7 @@ function paint(dt) {
 // 音乐室开着时航程停住，只画音符、灯光和舰长台
 function room(dt) {
   if ((tick += dt) > .12) { tick = 0; drawDesk(); Music.sync(S); } MR.tick(dt);
-  const g = View.hud.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, BW, BH); MR.hud(g); g.globalCompositeOperation = 'source-over'; C.tick(dt, false); View.draw(dt, 0, mx, my);
+  const g = View.hud.getContext('2d'); g.setTransform(View.HS, 0, 0, View.HS, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, BW, BH); MR.hud(g); g.globalCompositeOperation = 'source-over'; C.tick(dt, false); View.draw(dt, 0, mx, my);
 }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const d = step(dt); paint(d || (paused && !MR.on ? 0 : dt)); requestAnimationFrame(loop); }
 View.own.show(true); View.own.snap(); View.cam(-8, 0, 0, 50, .12); View.cut(); posture('open', true); View.stage(4); View.light(.8, true); View.planet(18, 6, -160, 1.05); View.cut(); requestAnimationFrame(loop);
