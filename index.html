@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic control room before one giant curved display wall and leads a short voyage: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, opens a hologram panel at each of six crew consoles, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings and hidden truths that change each run. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator.">
+<meta name="claude:search" content="A playable starship bridge in Chinese. The player stands alone in a cinematic control room before one giant curved display wall and leads a short voyage: picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, opens a hologram panel at each of six crew consoles, crosses an asteroid belt and faces a silent guardian beside a ringed gas giant, with five endings and hidden truths that change each run. A music room plays the four original pieces with a glowing piano roll on the wall. Room lights and a layered original score react to calm, guard and strike postures. A sci-fi captain simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -85,13 +85,26 @@ main>div{position:absolute;z-index:2}
 #end ol{margin:0 0 20px;padding:0 0 0 1.4em;font-size:17px}#end ol li{margin:0 0 5px}#end ol span{color:var(--gold);margin-left:.8em}
 #end button{min-height:52px;padding:0 34px;font-size:19px;font-weight:600;color:#02101a;background:var(--ice)}#end button:hover{background:#fff}
 
+#title .alt,#end .alt{margin-left:12px;color:var(--ink);background:#04121ed1;border:1px solid var(--edge)}#title .alt:hover,#end .alt:hover{background:#12405ae6}
+.room .ui,.room #title,.room #end,.room #pan,.room #beam,.room #tip{display:none!important}.room #tools{display:flex!important;opacity:1;pointer-events:auto}.room #pause,.room #music,.room #listen{display:none}
+#room{position:absolute;left:0;right:0;bottom:0;z-index:4;margin:auto;width:min(100%,1240px);max-height:39%;overflow:auto;padding:12px 18px 14px;background:linear-gradient(#04121eeb,#020a12f5);border:1px solid var(--edge);border-top:2px solid var(--c);border-bottom:0;transition:border-color .8s}
+[data-pos=strike] #room{background:linear-gradient(#170c06eb,#0a0503f5)}
+#room button{min-height:44px;padding:4px 16px;background:#a6e0ff14;border:1px solid var(--edge);transition:background .2s}#room button:hover{background:#a6e0ff3d}
+#mr-t{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#mr-t b{display:block;font-size:20px;font-weight:600;line-height:1.25}#mr-t small{display:block;font-size:14px;color:#c6dbe6;line-height:1.3}
+#room #mr-t [aria-pressed=true],#room #mr-p [aria-pressed=true],#room #mr-tour[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#02101a}#mr-t [aria-pressed=true] small{color:inherit}
+#mr-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 36px;margin:11px 2px}#mr-b p{margin:0;line-height:1.55;text-wrap:pretty}#mr-b #mr-a{color:var(--c);margin-top:3px}
+#mr-b dl{margin:0;display:grid;grid-template-columns:3em minmax(0,1fr);gap:3px 8px;align-content:start}#mr-b dt,#mr-b dd{margin:0;color:#8fa6b3;transition:color .5s}#mr-b dt.on{color:var(--c);font-weight:600}#mr-b dd.on{color:#fff}
+#mr-c{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mr-p{display:flex}#mr-p button+button{margin-left:-1px}#room #mr-play{min-width:84px;background:var(--ink);color:#02101a;font-weight:600}#mr-s{flex:1;color:var(--dim)}
+@media(max-height:760px) and (min-aspect-ratio:1/1){#mr-t small{display:none}#room{padding:8px 14px 10px}#mr-b{margin:7px 2px;font-size:15px}#mr-b p{line-height:1.4}#mr-b dl{gap:0 8px;line-height:1.45}}
+@media(max-height:560px) and (min-aspect-ratio:1/1){#mr-b{display:none}#mr-c{margin-top:7px}}
 @media(max-width:1500px) and (min-aspect-ratio:1/1){#ords{width:min(96vw,1160px)}#wings,#pos{bottom:calc(clamp(10px,2.2vh,26px) + clamp(52px,7.6vh,84px) + 12px)}#wings button{width:74px;min-height:58px;padding:5px 8px;grid-template-columns:1fr}#wings b{font-size:20px;order:0}#wings em{line-height:1.2}#pos button{width:58px;font-size:15px;padding:3px 0}#pos svg{width:34px;height:34px}#wings:not([hidden])~#low #log{bottom:calc(var(--oh) + 90px)}}
 @media(max-height:860px) and (min-aspect-ratio:1/1){#pan{padding:8px 14px 10px}#pan-s{min-height:1.4em}#pan-a button{min-height:44px;padding:3px 10px 4px}#pan-a button:nth-child(5){grid-column:auto}#pan-a:has(:nth-child(5)){grid-template-columns:repeat(6,1fr)}#pan-a:has(:nth-child(5)) button{grid-column:span 2!important}#pan-a:has(:nth-child(5)) button:nth-child(n+4){grid-column:span 3!important}#pan-a:has(:nth-child(5)) small{display:none}}
 @media(max-height:560px) and (min-aspect-ratio:1/1){#ords small{display:none}#low{--oh:40px}#log{font-size:15px}#log b{font-size:13px}#pan{display:grid;grid-template-columns:300px 210px;column-gap:14px;width:auto;padding:6px 12px 8px}#pan header{grid-column:1/-1}#pan-b{display:none}#pan-c{grid-row:2/4;margin:4px 0}#pan-s{font-size:15px}#pan-a,#pan-a:has(:nth-child(5)){grid-template-columns:1fr;gap:4px;align-content:start;margin:4px 0 0}#pan-a button,#pan-a:has(:nth-child(5)) button,#pan-a:has(:nth-child(5)) button:nth-child(n+4){grid-column:1/-1!important;min-height:40px;padding:2px 9px}#pan-a small{display:none}#pan-a strong{font-size:15px}#pos,#pw{display:flex;gap:3px;bottom:104px}#pw{right:calc(clamp(14px,2.4vw,44px) + 164px)}#pos svg{display:none}#pos button,#pw button{width:48px;min-height:34px;height:34px;padding:0;font-size:14px;background:var(--glass);border:1px solid var(--edge);color:var(--dim)}#pos button[aria-pressed=true]{color:#fff;border-color:var(--c)}#pw b{display:block;font-size:9px;letter-spacing:-1px;color:var(--c);line-height:12px}#pw em{display:block;font-style:normal;color:#fff;line-height:17px}}
 @media(max-aspect-ratio:1/1){
  #read{clip-path:none;height:auto;width:auto;overflow:visible;display:flex;gap:16px;left:14px;top:8px}
  #read b{display:block;font-weight:600;font-size:23px;line-height:1.05}#read span{font-size:14px;color:var(--dim)}#read i{display:block;height:2px;background:var(--c);margin-top:3px;transform-origin:0 0}
- #tools{right:2px;top:2px}#tools button{padding:0 6px;min-width:40px}
+ #tools{right:2px;top:2px}#tools button{padding:0 5px;min-width:38px}#tools #full{display:none}
+ #room:not([hidden]){display:flex;flex-direction:column}#room{max-height:47%;padding:10px 14px 14px}#room>*{flex:none}#mr-c{margin-top:8px}#mr-b{order:1}#mr-t{grid-template-columns:repeat(2,minmax(0,1fr))}#mr-t small{display:none}#mr-b{grid-template-columns:minmax(0,1fr)}#mr-b dl{margin-top:6px}#room button{padding:4px 11px}#room #mr-play{min-width:64px}#room #mr-s:empty{display:none}
  #low{left:0;right:0;height:auto;grid-template-columns:minmax(0,1fr);padding:0 14px;bottom:14px;gap:10px}
  #goal{clip-path:none;width:auto;height:auto;overflow:visible;white-space:normal;left:14px;right:14px;top:62px;text-align:center;font-size:17px;font-weight:600;line-height:1.3;color:var(--gold);text-shadow:0 0 8px #000,0 0 3px #000}
  #log,#wings:not([hidden])~#low #log{position:static;justify-self:center;width:auto;max-width:100%;text-align:center;font-size:17px}#log p{padding:6px 14px 8px}
@@ -110,7 +123,7 @@ main>div{position:absolute;z-index:2}
  <div id="flash"></div>
  <div id="read" class="ui"><div><b id="t-hull">100</b><span>舰体</span><i id="b-hull"></i></div><div><b id="t-shield">100</b><span>护盾</span><i id="b-shield"></i></div><div><b id="t-dr">1200</b><span>无人机</span><i id="b-dr"></i></div></div>
  <div id="goal" class="ui" aria-live="polite"></div>
- <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="music">关配乐</button><button id="full">全屏</button></div>
+ <div id="tools" class="ui"><button id="pause">暂停</button><button id="mute">静音</button><button id="music">关配乐</button><button id="listen">音乐室</button><button id="full">全屏</button></div>
  <div id="wings" class="ui" role="group" aria-label="选择编队" hidden></div>
  <div id="pos" class="ui" role="group" aria-label="舰队姿态"></div>
  <div id="pw" class="ui" role="group" aria-label="能源分配"></div>
@@ -118,7 +131,8 @@ main>div{position:absolute;z-index:2}
  <div id="beam" hidden></div>
  <section id="pan" hidden aria-label="席位面板"><header><b id="pan-n"></b><span id="pan-w"></span><button id="pan-x" aria-label="关闭面板">关闭</button></header><p id="pan-b"></p><canvas id="pan-c" tabindex="0"></canvas><p id="pan-s" aria-live="polite"></p><div id="pan-a"></div></section>
  <div id="low" class="ui"><div id="log" aria-live="polite" title="点击或按回车，跳到下一句"></div><div id="ords"></div></div>
- <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><button id="go">点亮控制室</button></div>
+ <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><div><button id="go">点亮控制室</button><button id="listen0" class="alt">音乐室</button></div></div>
+ <section id="room" hidden aria-label="音乐室"></section>
  <div id="end" hidden role="dialog" aria-label="航行日志"></div>
 </main>
 <script src="three.min.js"></script>
@@ -127,6 +141,7 @@ main>div{position:absolute;z-index:2}
 <script src="voyage.js"></script>
 <script src="stations.js"></script>
 <script src="consoles.js"></script>
+<script src="musicroom.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

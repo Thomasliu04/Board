@@ -5,6 +5,7 @@
 ![航路图](docs/preview-map.jpg)
 ![分析](docs/preview-analysis.jpg)
 ![席位面板](docs/preview-station.jpg)
+![音乐室](docs/preview-music.jpg)
 ![平时](docs/preview.jpg)
 ![警报](docs/preview-alert.jpg)
 
@@ -33,7 +34,7 @@ python3 -m http.server 8000
 - 航路图上点选下一站，再下令前往。每走一步都花天数，信号每天变弱。
 - 分析时在左栏或下方选仪器：信号解析和重力剖面是拖动对齐，航迹回放是拖动时间轴。护卫阵形能查两样，展开能查三样但遇袭伤得更重，突击只能查一样。
 - 交战时用 Q、W、E 选编队，在看板上直接划出航线。
-- P 暂停，M 静音，N 只关配乐。
+- P 暂停，M 静音，N 只关配乐，L 进出音乐室。
 
 ## 配乐
 
@@ -44,6 +45,8 @@ python3 -m http.server 8000
 - 静默推演：途中遭遇的分析、与守卫对峙
 - 前望舒：交战
 
+在开场画面、右上角或结局页点“音乐室”，可以单独听这四套曲子：主看板显示整首曲子的音符，切换阵形时音乐和灯光一起变，点看板可以跳到任意位置。航程会停在原处，返回后接着走。
+
 四套共用 C、G、E 三个音，也就是游戏里应答守卫的口令。
 
 ## 文件
@@ -53,6 +56,7 @@ python3 -m http.server 8000
 - `voyage.js`：航路图、分析、下令与后果
 - `encounters.js`：途中遭遇的内容。写清可能的真相、各仪器的读数、命令和后果，说明在文件开头；新遭遇还要在 `voyage.js` 的航路图里加一个节点
 - `stations.js`：六个席位的面板、操作和规则数值
+- `musicroom.js`：音乐室
 - `consoles.js`：船员席位、能源和主炮按钮。命令用 `st` 字段标明归哪个席位
 - `view.js`：控制室合成、行星与舰队的实时画面、灯光和辉光
 - `plate-*.jpg`、`mask.png`、`planet.webp`：用 Blender 离线渲染的底图，按光源分层
