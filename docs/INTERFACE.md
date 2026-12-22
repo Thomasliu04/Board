@@ -12,3 +12,9 @@
 - View.cam/home/cut/planet/orbit/zoom/kick/eye/grid/move/bolt/boom/beam/own/foe/rocks/wreck/guard/probe/flag/V/ok/calm/draw(dt,flow,mx,my) 同第三版。
 - 已删除：hand, hands, slates, dome, screens。View.ready：贴图加载完的 Promise。
 - 资源（仓库根目录）：plate-scr.jpg plate-mon.jpg plate-cool.jpg plate-warm.jpg（2560x1600 分层光），mask.png（R=主看板 G=舰长台屏），planet.webp（透明底行星和环）。
+
+## 无人机编队
+
+- `View.own.g[i]` / `View.foe.g[i]`：`n` 实际架数，`x y z` 编队中心，`yaw` 朝向（`atan2(dx, dz)`），`form` 阵形，`s` 疏密，`k` 机体大小。我方另有 `ship`（围着主舰列阵）和 `scout`（展开时轮流派组探路）。
+- `form`：我方 `open guard strike`；守卫机 `halo`（环绕本体）、`plate`（待命的六角板）、`drill`（冲锋的锥）。
+- `View.slot(form, j, n, s)`：第 j 架的阵位，返回右、上、前三个分量，推演虚影用它。`View.SPREAD`：交战时各阵形的疏密。
