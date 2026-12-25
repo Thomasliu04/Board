@@ -334,7 +334,7 @@ const arena = () => { View.wreck.visible = View.guard.visible = true; View.wreck
 const G = {
   chart: () => A.chart(), visit: () => A.visit(),
   async start() {
-    if (!S.begun) { S.begun = 1; S.tech = A.data.kit.slice(); S.days = V.DAYS + ['shuo', 'lian'].filter(k => A.state(k) === 'lit').length; } save('start'); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面六个席位，点开就能直接指挥。哪个亮了，就是那边在等您的命令。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); if (S.days > V.DAYS) await say('洛川', S.days > V.DAYS + 1 ? '朔和涟的灯都照着来路，我们省下了两天。' : `${A.state('shuo') === 'lit' ? '朔' : '涟'}的灯照着来路，我们省下了一天。`); S.scene = 'contact';
+    if (!S.begun) { S.begun = 1; S.tech = A.data.kit.slice(); S.days = V.DAYS + ['shuo', 'lian'].filter(k => A.state(k) === 'lit').length; } save('start'); fleet(true); S.cruise = true; shot('cruise'); goal('例行巡航'); await say('沈砚', '主看板已接通，各舱室都在线上。舰长，您现在看到的，就是舰队看到的。'); await say('沈砚', '下面六个席位，点开就能直接指挥。哪个亮了，就是那边在等您的命令。'); await say('洛川', '前方是带环行星“霁”。无人机全部在位，今天很安静。'); if (S.days > V.DAYS) await say('洛川', S.days > V.DAYS + 1 ? '朔和涟的灯都照着来路，我们省下了两天。' : `${A.state('shuo') === 'lit' ? '朔' : '涟'}的灯照着来路，我们省下了一天。`); S.scene = 'contact';
     Snd.key(); await say('伊莎', '很远的地方有个重复信号。不是自然产生的，它在喊话，而且每天都在变弱。'); goal('决定如何处理未知信号');
     const go = [{ t: '先解析信号', h: '花 1 天，弄清对方是谁', v: 0, st: 'signal' }, { t: '直接出发', h: '省时间，但一无所知', v: 1, st: 'nav' }], c = await ask([...go, { t: '上报，继续巡航', h: '按章办事', v: 2, st: 'xo' }]);
     if (c === 0) return G.signal(); if (c === 1) { await say('沈砚', '明白。希望您的直觉是对的。'); V.begin(); return G.map(); }
