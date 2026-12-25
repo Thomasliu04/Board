@@ -1,7 +1,7 @@
 /* 星域图与跨航程存档。内容来自 worlds.js；每颗星球的玩法是 window.Visits 里的一个模块。
    这个文件提供和 voyage.js 相同的看板接口（on side center down move up cursor keys tick），由 game.js 按场景切换。 */
 window.makeAtlas = kit => {
-  const { ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, setOrders, until, goal, Snd } = kit, TAU = 6.2832, { BW, BH } = View, { PLANETS, CIVS, TECHS } = window.Worlds, S = () => kit.S;
+  const { ICE, GOLD, HOT, WHT, al, stroke, bracket, gleam, clamp, say, line, setOrders, until, goal, Snd, Z, cols, T_, width, fit, para, halo, head } = kit, TAU = 6.2832, { BW, BH } = View, { PLANETS, CIVS, TECHS } = window.Worlds, S = () => kit.S;
   const MAX = 3, KEY = 'wangshu-atlas', RANK = { dark: 0, heard: 1, been: 2, lit: 3 }, NAME = { dark: '未知', heard: '听见呼叫', been: '到访过', lit: '已点亮' };
 
   /* ---------- 存档：跨航程保留 ---------- */
@@ -29,12 +29,6 @@ window.makeAtlas = kit => {
   const frame = () => { if (!View.narrow) return { x: 0, y: 0, w: BW, h: BH, k: 1 }; const [a, b] = View.area(), w = (b - a) / .54; return { x: a - w * .215, y: BH * .44 - w * .145, w, h: w * BH / BW, k: w / BW }; };
   const put = (u, v) => { const f = frame(); return [f.x + u * f.w, f.y + v * f.h]; };
   const paint = (g, k, a = 1) => { const m = pic(k), f = frame(); if (!ok(m) || a <= 0) return; g.globalAlpha = a; g.drawImage(m, f.x, f.y, f.w, f.h); g.globalAlpha = 1; };
-  const T_ = (g, t, x, y, s, c = WHT, a = 1, q = 'left', w = 500) => { const m = g.globalCompositeOperation; g.globalCompositeOperation = 'source-over'; label(g, t, x, y, s, c, a, q, w); g.globalCompositeOperation = m; };
-  const fit = (g, t, x, y, s, w, c = WHT, a = 1, q = 'left', b = 500) => { g.font = font(s, b); T_(g, t, x, y, s * Math.min(1, w / g.measureText(t).width), c, a, q, b); };
-  // 折行，返回下一行的纵坐标
-  const para = (g, t, x, y, s, w, c = WHT, a = 1, b = 500) => { g.font = font(s, b); let l = ''; for (const ch of t) { if (l && g.measureText(l + ch).width > w && !'，。？！”、'.includes(ch)) { T_(g, l, x, y, s, c, a, 'left', b); y += s * 1.38; l = ''; g.font = font(s, b); } l += ch; } T_(g, l, x, y, s, c, a, 'left', b); return y + s * 1.38; };
-  const head = (g, s, x, y, W, c = ICE, v = '') => { const K = View.K; T_(g, s, x, y, 15 * K, WHT, .98, 'left', 600); if (v) T_(g, v, x + W, y, 15 * K, c, .95, 'right', 600); stroke(g, [[x, y + 6], [x + W, y + 6]], c, .5, .6); stroke(g, [[x, y + 6], [x + 24, y + 6]], c, 1, 1.8); };
-  const halo = (g, x, y, t, s, c = WHT, q = 'center', w = 600) => { const m = g.globalCompositeOperation; g.globalCompositeOperation = 'source-over'; g.font = font(s, w); g.textAlign = q; g.strokeStyle = 'rgba(2,8,14,.78)'; g.lineWidth = 3.6; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = al(c, 1); g.fillText(t, x, y); g.textAlign = 'left'; g.globalCompositeOperation = m; };
   const shade = (g, y, h) => { const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, 'rgba(1,5,11,0)'); q.addColorStop(.5, 'rgba(1,5,11,.74)'); q.addColorStop(1, 'rgba(1,5,11,.92)'); g.fillStyle = q; g.fillRect(0, y, BW, h); };
 
   /* ---------- 星域图 ---------- */
@@ -45,7 +39,7 @@ window.makeAtlas = kit => {
   function menu() {
     if (!asking) return; const p = PLANETS[sel], st = state(sel), un = st === 'dark', why = un ? `要先修好“${PLANETS[p.after].n}”的灯` : p.open ? p.rule : '听得见呼叫，但这一章还在制作';
     setOrders([{ t: `前往${p.n}`, h: why, st: 'nav', f: () => go = sel, live: () => ({ off: un || !p.open }) }, ...(A.wreck ? [{ t: '去机库', h: '有一架伤机，还没查清是什么打的', st: 'engine', f: () => go = 'hangar' }] : []), ...A.tech.map(id => ({ t: `${A.kit.includes(id) ? '放下' : '带上'}“${TECHS[id].n}”`, h: A.tech.length > 3 ? '' : TECHS[id].make, st: TECHS[id].st, f: () => toggle(id) })).slice(0, A.wreck ? 3 : 4)]);
-    goal(`${p.ch}　${p.n}`);
+    goal(View.narrow ? `${p.ch}　${p.n}` : '选一颗星球，下令前往');   // 宽屏的左栏已经写着星球的名字
   }
   async function chart() {
     kit.save('chart'); kit.fleet(false); kit.shot('cruise'); kit.dim(.92, 'open'); go = ''; from = ''; mixT = 1; const lit = state('shuo') === 'lit';
@@ -61,28 +55,31 @@ window.makeAtlas = kit => {
     for (const k in PLANETS) {
       const p = PLANETS[k], [x, y] = spot(k), st = state(k), on = k === sel, c = st === 'dark' ? ICE : st === 'lit' ? GOLD : WHT; if (st === 'lit') gleam(g, x, y, 24, GOLD); g.strokeStyle = al(c, st === 'dark' ? .45 : 1); g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, st === 'dark' ? 4 : 7, 0, TAU); g.stroke(); if (st !== 'dark') { g.fillStyle = al(c, .9); g.beginPath(); g.arc(x, y, 3, 0, TAU); g.fill(); }
       if (st === 'heard') for (let i = 0; i < 2; i++) { const u = (T * .45 + i / 2) % 1; g.strokeStyle = al(GOLD, .8 * (1 - u)); g.lineWidth = 1; g.beginPath(); g.arc(x, y, 8 + u * 17, 0, TAU); g.stroke(); }
-      if (on) bracket(g, x, y, 15, GOLD, 1, 1.7); const up = p.at[1] < 0, w = up ? y - 17 : y + 17 + 15 * K; halo(g, clamp(x, a + 16, b - 16), w, p.n, (on ? 21 : 17) * K, st === 'dark' ? ICE : on ? GOLD : WHT);
+      if (on) bracket(g, x, y, 15, GOLD, 1, 1.7); const up = p.at[1] < 0, w = up ? y - 17 : y + 17 + 15 * K; halo(g, clamp(x, a + 16, b - 16), w, p.n, on ? Z.n : Z.m, on ? GOLD : st === 'dark' ? ICE : WHT, 'center', 600, st === 'dark' && !on ? .62 : 1);
     }
-    if (nar) { const p = PLANETS[sel], w = b - a - 16; let y = 62; y = para(g, p.call, a + 8, y, 17 * K, w, GOLD, 1, 600); para(g, p.env, a + 8, y + 2, 13.5 * K, w); }
-    else { const p = PLANETS[sel]; halo(g, a + 16, 78 + 12 * K, p.n, 60 * K, WHT, 'left', 500); }
+    if (nar) { const p = PLANETS[sel], w = b - a - 16, q = g.createLinearGradient(0, 40, 0, 150); q.addColorStop(0, 'rgba(1,5,11,.86)'); q.addColorStop(.6, 'rgba(1,5,11,.6)'); q.addColorStop(1, 'rgba(1,5,11,0)'); g.globalCompositeOperation = 'source-over'; g.fillStyle = q; g.fillRect(a - 14, 40, b - a + 28, 110); g.globalCompositeOperation = 'lighter'; const y = para(g, p.call, a + 8, 64, Z.m, w, GOLD, 1, 600); para(g, p.env, a + 8, y + 1, Z.s, w, WHT, .88); }
   }
   function sideChart(g, x0, x1, top, ty) {
-    const K = View.K, lx = 27, lw = x0 - 62, rx = x1 + 35, rw = BW - 27 - rx, p = PLANETS[sel], st = state(sel), rec = A.planets[sel]; hot = []; if (!p) return; let y = top;
-    head(g, `${p.ch}　${p.n}`, lx, y, lw, GOLD, st === 'dark' ? '还没有航线' : NAME[st]); y += 26 * K;
-    for (const [n, t] of [['环境', p.env], ['灯', p.lamp], ['呼叫', p.call], ['玩法', p.rule]]) { T_(g, n, lx, y, 13.5 * K, ICE, 1, 'left', 600); y = para(g, t, lx + 40 * K, y, 14.5 * K, lw - 42 * K, n === '呼叫' ? GOLD : WHT) + 3 * K; }
-    y += 14 * K; if (rec?.note) { head(g, '写进航图', lx, y, lw); para(g, rec.note, lx, y + 25 * K, 14.5 * K, lw); } else { head(g, '写进航图', lx, y, lw); T_(g, '还没有到过', lx, y + 25 * K, 14.5 * K, WHT, .75); }
+    const K = View.K, tight = K > 1.2, big = Math.min(K, 1.25), { lx, lw, rx, rw } = cols(), p = PLANETS[sel], st = state(sel), rec = A.planets[sel]; hot = []; if (!p) return; let y = top;
+    // 左栏：星球的名字最大，下面是它的呼叫，其余收小
+    head(g, p.ch, lx, y, lw, st === 'lit' ? GOLD : ICE, st === 'dark' ? '还没有航线' : NAME[st]); const zn = tight ? 58 : 84; y += 22 * K + zn * .86; T_(g, p.n, lx - 3, y, zn, WHT, 1, 'left', 500); y += 12 + Z.n; y = para(g, p.call, lx, y, Z.n, lw, GOLD, 1, 600) + 5;
+    for (const [n, t] of [['环境', p.env], ['灯', p.lamp], ...(tight ? [] : [['玩法', p.rule]])]) { T_(g, n, lx, y, Z.s, ICE, .8, 'left', 600); y = para(g, t, lx + 40 * K, y, Z.t, lw - 40 * K, WHT, .9) + 4; }
+    y += 17 * K; if (y + 26 * K < ty) { head(g, '写进航图', lx, y, lw); para(g, rec?.note || '还没有到过', lx, y + 27 * K, Z.t, lw, WHT, rec?.note ? .95 : .6); }
     // 右栏：谁在呼叫、能学到什么
     y = top; const c = CIVS[p.civ];
-    if (c) { const known = A.words[p.civ] || [], W = Object.keys(c.words), cw = rw / 3, h = cw * 110 / 160 + 15 * K; head(g, c.n, rx, y, rw, ICE, c.how); y += 14; W.forEach((w, i) => { const X = rx + (i % 3) * cw, Y = y + Math.floor(i / 3) * h; Glyphs.word(g, c.set, w, X + 5, Y, cw - 12, kit.T + i * .4, st === 'dark' ? .5 : 1); T_(g, known.includes(w) ? w : '未知词', X + cw / 2 - 2, Y + h - 5, 12.5 * K, known.includes(w) ? GOLD : ICE, .9, 'center'); }); y += h * 2 + 20 * K; }
-    else if (sel === 'shuo') { head(g, '收到的呼叫', rx, y, rw, GOLD, '每 6 小时一次'); wave(g, rx, y + 12, rw, 74 * K); y += 126 * K; }
-    if (p.tech.length) { head(g, '能学到的做法', rx, y, rw, GOLD, A.tech.length ? `携带 ${A.kit.length} / ${MAX}` : '每次到访最多一项'); y += 14; for (const id of p.tech) { const t = TECHS[id], own = A.tech.includes(id), on = A.kit.includes(id), z = 46 * K, tx = rx + z + 10, tw = rw - z - 12; if (y + z > ty - 6) break; if (on) { g.fillStyle = al(GOLD, .13); g.fillRect(rx, y, rw, z + 4); } Glyphs.icon(g, t.n, rx + 2, y + 2, z, own ? 1 : .55); T_(g, t.n, tx, y + 15 * K, 15 * K, own ? GOLD : WHT, 1, 'left', 600); T_(g, on ? '已带上' : own ? '点此带上' : '', rx + rw - 4, y + 15 * K, 12.5 * K, GOLD, 1, 'right'); fit(g, t.make, tx, y + 30 * K, 12.5 * K, tw); fit(g, '代价：' + t.cost, tx, y + 44 * K, 12.5 * K, tw, GOLD, .9); if (own) hot.push([rx, y, rx + rw, y + z + 4, id]); y += z + 10; } }
-    else if (sel === 'ji') { head(g, '在这里', rx, y, rw); para(g, '一次约 12 分钟的航程：选路、读仪器、下令，最后面对一台沉默的守卫。', rx, y + 26 * K, 14.5 * K, rw); if (A.kit.length) { y += 100 * K; head(g, '带去的做法', rx, y, rw, GOLD, `${A.kit.length} / ${MAX}`); A.kit.forEach((id, i) => { Glyphs.icon(g, TECHS[id].n, rx + i * 88 * K, y + 14, 46 * K); T_(g, TECHS[id].n, rx + i * 88 * K, y + 76 * K, 13.5 * K, GOLD); }); } }
+    if (c) { const known = A.words[p.civ] || [], W = Object.keys(c.words), cw = rw / 3, gw = tight ? 58 : 66, h = gw * 110 / 160 + 19 * K; head(g, '谁在呼叫', rx, y, rw, ICE, c.n); y += 26 * K; T_(g, c.how, rx, y, Z.s, ICE, .85); y += 6; W.forEach((w, i) => { const X = rx + (i % 3) * cw, Y = y + Math.floor(i / 3) * h, m = X + gw / 2; Glyphs.word(g, c.set, w, X, Y, gw, kit.T + i * .4, st === 'dark' ? .5 : 1); if (known.includes(w)) T_(g, w, m, Y + h - 6 * K, Z.s, WHT, .95, 'center', 600); else stroke(g, [[m - 9, Y + h - 10 * K], [m + 9, Y + h - 10 * K]], ICE, .4, 1.2); }); y += h * 2 + 16 * K; }   // 没听懂的词只留一道空格
+    else if (sel === 'shuo') { head(g, '收到的呼叫', rx, y, rw, ICE, '每 6 小时一次'); wave(g, rx, y + 14, rw, 70 * K); y += 124 * K; }
+    if (p.tech.length) {
+      head(g, '能学到的做法', rx, y, rw, ICE, A.tech.length ? `携带 ${A.kit.length} / ${MAX}` : '每次最多一项'); y += 17; let z = 40 * K, H = Math.min(58 * K, (ty - 6 - y) / p.tech.length - 4); const lite = H < 36 * K; if (lite) { z = 24 * K; H = Math.min(28 * K, H); }   // 地方不够时每项只留图标和名字
+      for (const id of p.tech) { const t = TECHS[id], own = A.tech.includes(id), on = A.kit.includes(id), tx = rx + z + 14, tw = rw - z - 16, by = y + (lite ? H / 2 + 5.5 * K : 17 * K); if (own) { g.fillStyle = al(on ? GOLD : ICE, .1); g.fillRect(rx, y, rw, H); g.fillStyle = al(on ? GOLD : ICE, on ? 1 : .5); g.fillRect(rx, y, 2.5, H); hot.push([rx, y, rx + rw, y + H, id]); }
+        Glyphs.icon(g, t.n, rx + 7, y + (H - z) / 2, z, own ? 1 : .6); T_(g, t.n, tx, by, Z.m, WHT, own ? 1 : .88, 'left', 600); if (own) T_(g, on ? '已带上' : '点此带上', tx + width(g, t.n, Z.m, 600) + 9 * K, by, Z.s, on ? GOLD : ICE, 1); if (!lite) fit(g, t.make, tx, y + 34 * K, Z.s, tw, WHT, .88); if (H > 50 * K) fit(g, '代价：' + t.cost, tx, y + 50 * K, Z.s, tw, ICE, .72); y += H + 4; }
+    } else if (sel === 'ji') { head(g, '在这里', rx, y, rw, ICE, '约 12 分钟'); y = para(g, '选路、读仪器、下令，最后面对一台沉默的守卫。', rx, y + 28 * K, Z.t, rw, WHT, .9) + 16 * K; if (A.kit.length) { head(g, '带去的做法', rx, y, rw, ICE, `${A.kit.length} / ${MAX}`); A.kit.forEach((id, i) => { const X = rx + i * rw / 3, z = 44 * big; Glyphs.icon(g, TECHS[id].n, X, y + 18, z); fit(g, TECHS[id].n, X, y + 22 + z + 13 * K, Z.s, rw / 3 - 8, WHT, .95); }); } }
   }
   // 朔的呼叫：三个音，后面一句话
-  const wave = (g, x, y, w, h) => { const n = 110, G = (u, c) => Math.exp(-(((u - c) / .016) ** 2)); for (let i = 0; i < n; i++) { const u = i / n, e = G(u, .14) + G(u, .27) + G(u, .40) + (u > .5 && u < .94 ? .5 * Math.abs(Math.sin(u * 70 + kit.T) * Math.sin(u * 23)) : 0); g.fillStyle = al(u < .46 && e > .3 ? GOLD : ICE, .4 + Math.min(.55, e)); const q = 2 + e * h * .8 + Math.random() * 4; g.fillRect(x + i * w / n, y + h - q, w / n * .6, q); } T_(g, '三个音', x + w * .27, y + h + 15 * View.K, 12.5 * View.K, GOLD, 1, 'center'); T_(g, '一句话', x + w * .72, y + h + 15 * View.K, 12.5 * View.K, ICE, 1, 'center'); };
+  const wave = (g, x, y, w, h) => { const n = 110, G = (u, c) => Math.exp(-(((u - c) / .016) ** 2)); for (let i = 0; i < n; i++) { const u = i / n, e = G(u, .14) + G(u, .27) + G(u, .40) + (u > .5 && u < .94 ? .5 * Math.abs(Math.sin(u * 70 + kit.T) * Math.sin(u * 23)) : 0); g.fillStyle = al(u < .46 && e > .3 ? GOLD : ICE, .4 + Math.min(.55, e)); const q = 2 + e * h * .8 + Math.random() * 4; g.fillRect(x + i * w / n, y + h - q, w / n * .6, q); } T_(g, '三个音', x + w * .27, y + h + 16 * View.K, Z.s, WHT, .9, 'center'); T_(g, '一句话', x + w * .72, y + h + 16 * View.K, Z.s, ICE, .8, 'center'); };
 
   /* ---------- 到访：交给各星球的模块 ---------- */
-  const tools = { ...kit, get S() { return kit.S; }, get T() { return kit.T; }, get orders() { return kit.orders; }, T_, fit, para, head, halo, shade, frame, put, paint, pic, ok, wave, truth, record, learn, state, known: c => A.words[c] || [], owns: id => A.tech.includes(id), learnWord(c, w) { const L = A.words[c] ||= []; if (!L.includes(w)) L.push(w); keep(); } };
+  const tools = { ...kit, get S() { return kit.S; }, get T() { return kit.T; }, get orders() { return kit.orders; }, shade, frame, put, paint, pic, ok, wave, truth, record, learn, state, known: c => A.words[c] || [], owns: id => A.tech.includes(id), learnWord(c, w) { const L = A.words[c] ||= []; if (!L.includes(w)) L.push(w); keep(); } };
   const mods = {}, mod = () => { const k = S().at; return mods[k] ||= window.Visits[k](tools); };
   const inChart = () => S().scene === 'chart', inVisit = () => S().scene === 'visit', on = () => inChart() || inVisit();
   const inHot = b => hot.find(h => b.x >= h[0] && b.x <= h[2] && b.y >= h[1] && b.y <= h[3]);

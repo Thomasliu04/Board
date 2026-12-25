@@ -103,6 +103,7 @@ python3 -m http.server 8000
 
 - `index.html`：界面与样式
 - `game.js`：规则、剧本、看板上的数据图层
+- `type.js`：看板文字的字号、颜色和版面零件，所有画面共用。规矩见 `docs/INTERFACE.md` 的“看板文字规范”
 - `voyage.js`：航路图、分析、下令与后果
 - `encounters.js`：途中遭遇的内容。写清可能的真相、各仪器的读数、命令和后果，说明在文件开头；新遭遇还要在 `voyage.js` 的航路图里加一个节点
 - `worlds.js`：星球、外星文明、科技三张内容表。怎样扩展见 `docs/WORLDS.md`
@@ -122,7 +123,7 @@ python3 -m http.server 8000
 - `hd/`：同一套底图的 4K 版（3840 宽）。屏幕像素够多时自动在后台换上，右上角可以手动切换
 - `render/`：生成底图的脚本和步骤
 - `music/`：四套原创配乐的成品、音符脚本和渲染步骤
-- `docs/INTERFACE.md`：`view.js` 与 `game.js` 之间的接口
+- `docs/INTERFACE.md`：`view.js` 与 `game.js` 之间的接口，以及看板文字规范
 
 ## 素材与授权
 
