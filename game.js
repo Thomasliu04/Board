@@ -12,15 +12,22 @@ const V3 = (x, y, z) => new View.V(x, y, z);
 
 /* ---------- 声音 ---------- */
 const Snd = (() => {
-  let c, out, amb, hum, tone, tg, muted = false, noise;
+  const LOUD = .8;   // 总音量。配乐成品录得很轻（约 -27 LUFS），这里和 LEVEL 一起补到接近普通视频的响度
+  let c, out, amb, hum, tone, tg, muted = false, noise, held = false, hush = null;
+  // iPhone 的静音键会关掉网页合成的声音。声明为播放类，再循环一段无声音频，声音就和看视频时一样
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const silence = () => { const n = 4000, v = new DataView(new ArrayBuffer(44 + n)), s = (o, t) => [...t].forEach((q, i) => v.setUint8(o + i, q.charCodeAt(0))); s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) v.setUint8(44 + i, 128); return URL.createObjectURL(new Blob([v], { type: 'audio/wav' })); };
+  const session = () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } if (!apple) return; if (!hush) { hush = new Audio(silence()); hush.loop = true; hush.setAttribute('playsinline', ''); } if (hush.paused) hush.play().catch(() => { }); };
+  // 只在点击、松手、按键里调用才有效；来电、切到别的应用之后，也靠它把声音接回来
+  const wake = () => { if (!c || held) return; session(); if (c.state !== 'running') c.resume().catch(() => { }); };
   const init = () => {
-    if (c) { c.resume(); return; }
+    held = false; if (c) return wake();
     try { c = new (window.AudioContext || webkitAudioContext)(); } catch (e) { return; }
-    out = c.createGain(); out.gain.value = muted ? 0 : .5; const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15; out.connect(lim).connect(c.destination); amb = c.createGain(); amb.connect(out);
+    out = c.createGain(); out.gain.value = muted ? 0 : LOUD; const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15; out.connect(lim).connect(c.destination); amb = c.createGain(); amb.connect(out);
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const s = c.createBufferSource(); s.buffer = noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 130; hum = c.createGain(); hum.gain.value = .32; s.connect(f).connect(hum).connect(amb); s.start();
     for (const q of [55, 82.6]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = q; g.gain.value = .035; o.connect(g).connect(amb); o.start(); }
-    tone = [0, 1].map(() => { const o = c.createOscillator(); o.start(); return o; }); tg = c.createGain(); tg.gain.value = 0; tone.forEach(o => o.connect(tg)); tg.connect(out);
+    tone = [0, 1].map(() => { const o = c.createOscillator(); o.start(); return o; }); tg = c.createGain(); tg.gain.value = 0; tone.forEach(o => o.connect(tg)); tg.connect(out); wake();
   };
   const beep = (f, d = .09, v = .12, type = 'sine', to = f, at = 0) => { if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .02); };
   const burst = (d, v, f) => { if (!c) return; const t = c.currentTime, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; q.type = 'lowpass'; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(60, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(q).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d); };
@@ -32,22 +39,26 @@ const Snd = (() => {
     tune: (on, a, b) => { if (!c) return; tg.gain.setTargetAtTime(on ? .05 : 0, c.currentTime, .08); tone[0].frequency.setTargetAtTime(180 + a * 45, c.currentTime, .03); tone[1].frequency.setTargetAtTime(180 + b * 45, c.currentTime, .03); },
     engine: v => { if (c) hum.gain.setTargetAtTime(.22 + v * .06, c.currentTime, .4); },
     get muted() { return muted; }, quiet: on => { if (c) amb.gain.setTargetAtTime(on ? 0 : 1, c.currentTime, .4); },
-    hold: on => { if (c) on ? c.suspend() : c.resume(); },
-    mute: () => { muted = !muted; if (c) out.gain.setTargetAtTime(muted ? 0 : .5, c.currentTime, .05); return muted; }
+    wake, get blocked() { return !!c && !held && c.state !== 'running'; },
+    hold: on => { held = on; if (!c) return; if (on) { c.suspend(); hush?.pause(); } else wake(); },
+    mute: () => { muted = !muted; if (c) out.gain.setTargetAtTime(muted ? 0 : LOUD, c.currentTime, .05); return muted; }
   };
 })();
 
 /* ---------- 配乐：按剧情换曲，按阵形叠层。每首三层同步循环，文件前后各多录 0.25 秒，循环点落在里面 ---------- */
 const Music = (() => {
-  const SEC = { resonance: 64, countersign: 58.1818, silent: 57.6, wangshu: 53.3333 }, PRE = .25, LEVEL = 1.7;
+  const SEC = { resonance: 64, countersign: 58.1818, silent: 57.6, wangshu: 53.3333 }, PRE = .25, LEVEL = 3;
   const BY = { start: 'resonance', contact: 'resonance', route: 'resonance', detour: 'resonance', belt: 'resonance', map: 'resonance', enc: 'silent', chart: 'resonance', visit: 'silent', signal: 'countersign', guard: 'silent', fight: 'wangshu', peace: 'countersign' };
   const FIN = { keeper: 'countersign', win: 'countersign', leave: 'silent', lost: 'silent', pass: 'resonance' };
   const NEXT = { start: 'countersign', contact: 'countersign', signal: 'resonance', map: 'silent', chart: 'silent', visit: 'countersign', enc: 'resonance', route: 'silent', detour: 'silent', belt: 'silent', guard: 'wangshu', fight: 'countersign' };
   const MIX = { open: [1, 0, 0], guard: [.85, 1, 0], strike: [.55, .8, 1] };
-  const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1, room = null, keep = null, again = false, mem = {};   // room：音乐室点的曲子；keep：进音乐室前航程里放到哪
+  const raw = {}, pcm = {}; let on = true, bus, live = null, want = '', next = '', busy = false, layer = '', level = -1, room = null, keep = null, again = false, bad = false, mem = {};   // room：音乐室点的曲子；keep：进音乐室前航程里放到哪
   // 压缩文件留在内存里，解码后的声音只保留当前和下一首，手机上不至于撑爆内存
-  const bytes = k => raw[k] ||= Promise.all(['open', 'guard', 'strike'].map(n => fetch(`music/out/${k}-${n}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }))).catch(() => { setTimeout(() => delete raw[k], 8000); return null; });
-  const decode = (c, k) => pcm[k] ||= bytes(k).then(a => a && Promise.all(a.map(b => c.decodeAudioData(b.slice(0))))).catch(() => null).then(b => { if (!b) setTimeout(() => delete pcm[k], 8000); return b; });
+  // 每个文件单独记住，网络差时只重取没取到的；90 秒没取完就算失败，不会一直卡住
+  const get = u => raw[u] ||= (() => { const x = new AbortController(), t = setTimeout(() => x.abort(), 90000); return fetch(u, { signal: x.signal }).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).finally(() => clearTimeout(t)).catch(e => { delete raw[u]; throw e; }); })();
+  const bytes = k => Promise.all(['open', 'guard', 'strike'].map(n => get(`music/out/${k}-${n}.mp3`))).catch(() => null);
+  const pcmOf = (c, b) => new Promise((ok, no) => { const p = c.decodeAudioData(b.slice(0), ok, no); p?.catch?.(no); });   // 旧版 Safari 只认回调
+  const decode = (c, k) => pcm[k] ||= bytes(k).then(a => a && Promise.all(a.map(b => pcmOf(c, b)))).catch(() => null).then(b => { bad = !b; if (!b) setTimeout(() => delete pcm[k], 8000); return b; });
   const drop = (t, f) => { if (!live) return; live.g.gain.cancelScheduledValues(t); live.g.gain.setTargetAtTime(0, t, f / 3); live.src.forEach(s => s.stop(t + f * 2)); live = null; };
   const at = () => live ? Math.max(0, live.g.context.currentTime - live.t + live.from) % SEC[live.k] : 0;
   async function swap(c, k, fast) {
@@ -62,14 +73,14 @@ const Music = (() => {
     sync(S) {
       const out = Snd.bus(); if (!out) return; const c = out.context; if (c.state !== 'running') return;
       if (!bus) { bus = c.createGain(); bus.gain.value = 0; bus.connect(out); }
-      const lv = room ? 2.5 : !on ? 0 : S.tuning ? LEVEL * .4 : LEVEL; if (lv !== level) { level = lv; bus.gain.setTargetAtTime(lv, c.currentTime, .4); } if (!on && !live && !room) return;
+      const lv = room ? 4.2 : !on ? 0 : S.tuning ? LEVEL * .4 : LEVEL; if (lv !== level) { level = lv; bus.gain.setTargetAtTime(lv, c.currentTime, .4); } if (!on && !live && !room) return;
       want = S.done ? FIN[S.fin] : BY[S.scene] || 'resonance'; next = S.done ? 'resonance' : NEXT[S.scene] || ''; if (S.mode === 'plan') { want = 'silent'; next = 'wangshu'; } else if (P.phase === 'run') next = 'silent'; if (room) { want = room.k; next = keep?.k || ''; }
       const p = room ? room.p : S.done ? 'open' : S.pos; if (p !== layer) { layer = p; if (live) live.parts.forEach((g, i) => { const v = MIX[p][i]; g.gain.setTargetAtTime(v, c.currentTime, v > g.gain.value ? .35 : .9); }); }
       if (live?.k !== want || again) { if (!busy) { again = false; swap(c, want, room || S.scene === 'fight' && !S.done); } } else if (next && !busy) decode(c, next);
     },
     MIX, at, room(k, p) { if (!room) { keep = live && started ? { k: live.k, at: at() } : null; room = { at: 0 }; } room.k = k; room.p = p; }, seek(t) { if (room) { room.at = t; again = true; } },
     leave() { room = null; again = false; if (!started && live) drop(live.g.context.currentTime, 1); },
-    toggle: () => on = !on, get now() { return live && { k: live.k, at: +at().toFixed(1), layer, level, parts: live.parts.map(g => +g.gain.value.toFixed(2)), cached: Object.keys(pcm) }; }
+    toggle: () => on = !on, get label() { return !on ? '开配乐' : live || !bus ? '关配乐' : bad ? '重试中' : '载入中'; }, get now() { return live && { k: live.k, at: +at().toFixed(1), layer, level, parts: live.parts.map(g => +g.gain.value.toFixed(2)), cached: Object.keys(pcm) }; }
   };
 })();
 Music.preload();
@@ -427,10 +438,13 @@ $('wings').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b
 const pause = () => { if (!started) return; paused = !paused; $('pause').textContent = paused ? '继续' : '暂停'; Snd.tune(false, 1, 1); Snd.hold(paused); };
 addEventListener('visibilitychange', () => Snd.hold(document.hidden || (MR.on ? !MR.playing : paused)));
 for (const id of ['listen', 'listen0']) $(id).onclick = listen;
-for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (started && !Snd.bus()) Snd.init(); }, true);   // 页面更新后直接续玩时，等第一次操作再出声
+for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => { if (started && !Snd.bus()) { Snd.init(); Snd.hold(paused); } else Snd.wake(); }, true);   // 页面更新后直接续玩、或声音被系统停掉时，等下一次操作再出声
 $('pause').onclick = pause;
-const hqName = () => { $('hq').textContent = View.hq ? '4K 画质' : '标准画质'; }; $('hq').hidden = !View.can4k; $('hq').onclick = () => View.setHq(!View.hq); View.onquality = hqName; hqName(); $('mute').onclick = () => $('mute').textContent = Snd.mute() ? '开声音' : '静音';
-$('music').onclick = () => $('music').textContent = Music.toggle() ? '关配乐' : '开配乐';
+const hqName = () => { $('hq').textContent = View.hq ? '4K 画质' : '标准画质'; }; $('hq').hidden = !View.can4k; $('hq').onclick = () => View.setHq(!View.hq); View.onquality = hqName; hqName(); 
+// 按钮上写的是真实状态：声音被浏览器拦住时显示“开声音”，配乐还没取到时显示“载入中”
+const sound = () => { const a = Snd.muted || started && Snd.blocked ? '开声音' : '静音', b = Music.label; if ($('mute').textContent !== a) $('mute').textContent = a; if ($('music').textContent !== b) $('music').textContent = b; }; setInterval(sound, 500);
+$('mute').onclick = () => { if (Snd.muted || $('mute').textContent === '静音') Snd.mute(); sound(); };
+$('music').onclick = () => { Music.toggle(); sound(); };
 $('full').onclick = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen(); p && p.catch(() => { $('full').hidden = true; }); } catch (e) { $('full').hidden = true; } };
 const H = $('gl'), touch = new Map(); let pinch = 0;
 // 原始像素用于拖动手感，看板坐标用于瞄准和划线

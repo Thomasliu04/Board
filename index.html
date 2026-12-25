@@ -75,6 +75,7 @@ main>div{position:absolute;z-index:2}
 #title{inset:0;display:grid;align-content:end;justify-items:center;text-align:center;padding:0 24px clamp(28px,6vh,70px);pointer-events:none;transition:opacity 1s;background:linear-gradient(#01030600 52%,#010306d9 82%)}
 #title h1{font-size:clamp(46px,6.4vw,104px);line-height:1.05;margin:0;font-weight:500;letter-spacing:.12em;text-indent:.12em;text-shadow:0 0 34px #000,0 0 8px #000}
 #title p{margin:10px 0 20px;font-size:clamp(17px,1.35vw,21px);color:#d9eaf4;text-shadow:0 0 10px #000,0 0 3px #000;text-wrap:balance}
+#title .ear{margin:-8px 0 20px;font-size:15px;color:var(--dim)}
 #title button{pointer-events:auto;min-height:56px;padding:0 40px;font-size:21px;font-weight:600;color:#02101a;background:var(--ice);transition:background .2s}
 #title button:hover{background:#fff}
 .boot #title,.live #title{opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
@@ -139,7 +140,7 @@ main>div{position:absolute;z-index:2}
  <div id="beam" hidden></div>
  <section id="pan" hidden aria-label="席位面板"><header><b id="pan-n"></b><span id="pan-w"></span><button id="pan-x" aria-label="关闭面板">关闭</button></header><p id="pan-b"></p><canvas id="pan-c" tabindex="0"></canvas><p id="pan-s" aria-live="polite"></p><div id="pan-a"></div></section>
  <div id="low" class="ui"><div id="log" aria-live="polite" title="点击或按回车，跳到下一句"></div><div id="ords"></div></div>
- <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><div><button id="go">点亮控制室</button><button id="listen0" class="alt">音乐室</button></div></div>
+ <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><p class="ear">有配乐和音效。听不到时，请调高媒体音量；在微信等应用里打开的，换成系统浏览器再试。</p><div><button id="go">点亮控制室</button><button id="listen0" class="alt">音乐室</button></div></div>
  <section id="room" hidden aria-label="音乐室"></section>
  <div id="end" hidden role="dialog" aria-label="航行日志"></div>
 </main>
