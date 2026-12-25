@@ -33,11 +33,12 @@ window.makeVoyage = kit => {
 
   function choose(k) { if (!reach().includes(k) || pick === k) return; pick = k; Snd.tick(); menu(); }
   function menu() {
-    const s = S(), r = reach(), q = info(pick), c = cost(s.node, pick), L = [{ t: `前往${q.n}`, h: `花 ${c} 天，信号还剩 ${Math.max(0, s.days - c)} 天`, st: 'nav', f: () => pend = { go: pick } }];
+    const s = S(), r = reach(), q = info(pick), c = s.flow ? 0 : cost(s.node, pick), L = [{ t: `前往${q.n}`, h: `花 ${c} 天，信号还剩 ${Math.max(0, s.days - c)} 天`, st: 'nav', f: () => pend = { go: pick } }];
     if (r.length > 1) L.push({ t: '看另一条路', h: r.filter(k => k !== pick).map(k => info(k).n).join('、'), st: 'xo', f: () => choose(r[(r.indexOf(pick) + 1) % r.length]) });
     if (!s.scouted && s.node !== 'start') L.push({ t: '派侦察组前出', h: '花 40 架无人机，看清信号源', st: 'tactical', f: () => pend = { scout: 1 } });
     if (s.hull < 80) L.push({ t: '停下来维修', h: '花 1 天，舰体恢复 25%', st: 'engine', f: () => pend = { fix: 1 } });
-    if (s.tech.includes('dark') && !s.darkAt) L.push({ t: s.dark ? '重新开灯' : '熄灯启程', h: s.dark ? '下一段已经熄灯' : '下一段不会遇袭；到站少 1 份分析时间', st: 'engine', f: () => { s.dark = !s.dark; Snd.tick(); line('老葛', s.dark ? '灯都关了。这一段没人看得见我们，我们也看不清别人。' : '灯开了。这样走路踏实。'); menu(); } });
+    if (s.tech.includes('dark') && !s.darkAt) L.push({ t: s.dark ? '重新开灯' : '熄灯启程', h: s.dark ? '下一段已经熄灯' : '下一段不会遇袭；到站少 1 份分析时间', st: 'engine', f: () => { s.dark = !s.dark; s.flow = false; Snd.tick(); line('老葛', s.dark ? '灯都关了。这一段没人看得见我们，我们也看不清别人。' : '灯开了。这样走路踏实。'); menu(); } });
+    if (s.tech.includes('flow') && !s.flowAt) L.push({ t: s.flow ? '不顺潮了' : '顺潮启程', h: s.flow ? '下一段顺着潮走' : '下一段不花天数；到站少 1 份分析时间', st: 'nav', f: () => { s.flow = !s.flow; s.dark = false; Snd.tick(); line('洛川', s.flow ? '重力台把前面压低了一点，船会自己往下滑。滑起来就停不住了。' : '好，还是用引擎走。'); menu(); } });
     setOrders(L);
   }
   async function map() {
@@ -48,8 +49,8 @@ window.makeVoyage = kit => {
       menu(); asking = true; pend = null; await until(() => pend); asking = false; setOrders([]); const p = pend; pend = null;
       if (p.scout) { s.scouted = true; s.dr = Math.max(0, s.dr - 40); s.path.push('派侦察组前出'); await say('伊莎', '侦察组传回来了。信号源旁边有个静默目标，体积不小，没有识别码。碎石的位置也看得更远了。'); line('凯德', '埋伏。去的时候最好有准备。'); continue; }
       if (p.fix) { s.days--; s.hull = Math.min(100, s.hull + 25); s.path.push('停船维修'); s.log.push({ t: '停船维修一天' }); line('老葛', '补好了，能撑一阵。外面的漆就别挑了。'); continue; }
-      const k = p.go, c = cost(s.node, k), t0 = kit.T, dur = View.calm ? .6 : 1.4 + c * .5, d0 = s.days, fast = s.spd === 'fast'; s.path.push(`前往${info(k).n}`); goal('航行中'); line('洛川', c ? `航向已设定，${c} 天后到。` : '航向已设定，今天就到。');
-      ship = { a: s.node, b: k, k: 0 }; await until(() => { ship.k = Math.min(1, (kit.T - t0) / dur); s.days = d0 - Math.round(c * ship.k); return ship.k >= 1; }); ship = null; s.days = d0 - c; s.node = k; s.seen.push(k); if (s.dark) { s.dark = false; s.darkAt = k; } { const h = R.heal(c); s.hull = Math.max(5, Math.min(100, s.hull + h.hull) - (fast ? R.burn : 0)); s.dr = Math.min(1200, s.dr + h.dr); }
+      const k = p.go, c = s.flow ? 0 : cost(s.node, k), t0 = kit.T, dur = View.calm ? .6 : 1.4 + c * .5, d0 = s.days, fast = s.spd === 'fast'; s.path.push(`前往${info(k).n}`); goal('航行中'); line('洛川', c ? `航向已设定，${c} 天后到。` : '航向已设定，今天就到。');
+      ship = { a: s.node, b: k, k: 0 }; await until(() => { ship.k = Math.min(1, (kit.T - t0) / dur); s.days = d0 - Math.round(c * ship.k); return ship.k >= 1; }); ship = null; s.days = d0 - c; s.node = k; s.seen.push(k); if (s.dark) { s.dark = false; s.darkAt = k; } if (s.flow) { s.flow = false; s.flowAt = k; s.path.push('顺潮'); } { const h = R.heal(c); s.hull = Math.max(5, Math.min(100, s.hull + h.hull) - (fast ? R.burn : 0)); s.dr = Math.min(1200, s.dr + h.dr); }
       if (NODE[k].enc) { s.enc = NODE[k].enc; s.an = null; return kit.G.enc(); }
       s.pods = pods(s.days); if (s.flags.chart) s.scouted = s.scouted || 'chart'; kit.fleet(true); if (k === 'belt') { s.route = 'belt'; return kit.G.belt(); }
       s.route = 'detour'; s.scene = 'detour'; s.cruise = true; kit.shot('cruise'); goal('绕行中'); line('洛川', s.flags.lane ? '走外侧航道，一路都是空的。' : '走外缘。这段路有点长。'); await wait(4); await say('伊莎', s.pods < 23 ? `抵达。冷冻舱已经断了 ${23 - s.pods} 座。` : '抵达。信号还在。'); return kit.G.guard();
@@ -58,7 +59,7 @@ window.makeVoyage = kit => {
 
   /* ---------- 分析 ---------- */
   const TOOL = { signal: ['信号解析', '听清对方在说什么'], grav: ['重力剖面', '找看不见的东西'], track: ['航迹回放', '倒看过去十天'] }, KEYS = Object.keys(TOOL);
-  const budget = () => Math.max(0, Math.min(3, { open: 3, guard: 2, strike: 1 }[S().pos] + R.look()) - (S().darkAt === S().node ? 1 : 0)), spent = () => (S().an?.used.length || 0) - (S().an?.free || 0), left = () => Math.max(0, budget() - spent());
+  const budget = () => Math.max(0, Math.min(3, { open: 3, guard: 2, strike: 1 }[S().pos] + R.look()) - (S().darkAt === S().node ? 1 : 0) - (S().flowAt === S().node ? 1 : 0)), spent = () => (S().an?.used.length || 0) - (S().an?.free || 0), left = () => Math.max(0, budget() - spent());
   let tool = null, hold = 0;
   const D = () => Enc[S().enc], truth = () => S().truth[S().enc];
   const near = () => { const g = tool.aim; return 100 * Math.exp(-(Math.abs(tool.me.m - g.m) * 3.4 + Math.abs(tool.me.c - g.c) * 3.4 * Math.min(1, g.m * 3))); };

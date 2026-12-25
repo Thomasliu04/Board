@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. A star map shows six planets, two of them playable. The player stands alone in a cinematic control room before one giant curved wall: on a dark rogue planet, drags scouts, hides from patrol lights and answers by gesture; on a longer voyage, picks a route on a star map, reads three instruments with limited time, gives orders on incomplete evidence, opens six crew console panels, crosses an asteroid belt and faces a silent guardian. Battles start with a frozen, rehearsed plan. Five endings and hidden truths change each run. A music room plays the original score..">
+<meta name="claude:search" content="A playable starship bridge in Chinese. A star map shows six planets, three of them playable. Alone in a cinematic control room before one giant curved wall, the player drags scouts past patrol lights on a dark rogue planet, pulls an ocean into shapes to talk with aliens, and on a longer voyage picks a route, reads three instruments with limited time, gives orders on incomplete evidence, opens six crew console panels, crosses an asteroid belt and faces a silent guardian. Battles start with a rehearsed plan. Many endings and hidden truths change each run. A music room plays the original score.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -31,6 +31,7 @@ main>div{position:absolute;z-index:2}
 #log b{display:block;font-weight:600;font-size:14px;line-height:1.35;color:var(--c)}
 #log .hot{border-color:var(--hot)}#log .hot b{color:var(--hot)}
 #ords{width:min(50vw,900px);justify-self:center;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,290px);justify-content:center;gap:10px}
+#ords:has(button:nth-child(5)){width:min(66vw,1200px)}
 #ords button{position:relative;height:var(--oh);padding:4px 12px 5px 44px;overflow:hidden;text-align:left;background:var(--glass);border:1px solid var(--edge);border-top:2px solid var(--c);transition:background .2s,transform .2s;animation:in .45s backwards;align-content:center}
 .live #ords button{pointer-events:auto}
 #ords button:hover:not(:disabled){background:#12405ae6;transform:translateY(-4px)}
@@ -152,6 +153,7 @@ main>div{position:absolute;z-index:2}
 <script src="worlds.js"></script>
 <script src="atlas.js"></script>
 <script src="shuo.js"></script>
+<script src="lian.js"></script>
 <script src="stations.js"></script>
 <script src="consoles.js"></script>
 <script src="musicroom.js"></script>

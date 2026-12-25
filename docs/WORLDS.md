@@ -32,6 +32,8 @@ window.Visits.键 = kit => ({
 - `kit.truth(键, 列表)`：抽一个真相，不会和上一次相同。
 - `kit.record(键, { state, road, note })`：写进星域图。`state` 依次是 `heard been lit`，只升不降。`road` 表示灯修好了，`lit` 还要当地人同意。
 - `kit.learn(科技键)`：学会一项做法，第一次学会时返回 true。
+- `kit.known(文明)`、`kit.learnWord(文明, 词)`：读取和记下学会的词，跨航程保留。
+- `kit.owns(科技键)`：是否已经学会。
 - `kit.finish(html)`：结局页的内容。
 
 `put(u, v)` 把画面上的比例换成看板坐标，竖屏时会自动缩进可见范围，标记都要用它定位。
@@ -42,13 +44,13 @@ window.Visits.键 = kit => ({
 
 在 `CIVS` 里加一张卡片，词汇的图形写进 `glyphs.js` 的 `SET`。每个图形是一个函数，参数从 0 到 1 循环一次。星球用 `civ` 字段指向它。没学会的词在星域图上显示为“未知词”，学会的词记在存档的 `words` 里。
 
-目前三个文明都只有词汇表，还不能对话。
+潮民已经能对话，写法见 `lian.js`：`REPLY` 是“词@地方”对三种真相的回答，`form()` 画出词的形状，`read()` 认出玩家拉的是哪个词。织群和背光者只有词汇表。
 
 ## 加一项科技
 
 在 `TECHS` 里加一张卡片，图标写进 `glyphs.js` 的 `tech`。规则写在它起作用的地方，用 `S.tech.includes('键')` 判断有没有带上。每次航程最多带三项，每项都要有代价。
 
-已经能用的两项：`dark` 熄灯航行（`voyage.js` 的启程和分析时间，`game.js` 的守卫敌意）、`name` 借名（`game.js` 的对峙）。
+已经能用的四项：`dark` 熄灯航行（`voyage.js` 的启程和分析时间，`game.js` 的守卫敌意）、`name` 借名（`game.js` 的对峙）、`tide` 潮汐译码（`game.js` 的对峙）、`flow` 顺潮（`voyage.js` 的启程和分析时间）。
 
 ## 存档
 

@@ -38,13 +38,13 @@ window.makeAtlas = kit => {
   function choose(k) { if (k === sel) return; from = sel; sel = k; mixT = 0; Snd.tick(); if (PLANETS[k].art) pic(PLANETS[k].art); menu(); }
   function menu() {
     if (!asking) return; const p = PLANETS[sel], st = state(sel), un = st === 'dark', why = un ? `要先修好“${PLANETS[p.after].n}”的灯` : p.open ? p.rule : '听得见呼叫，但这一章还在制作';
-    setOrders([{ t: `前往${p.n}`, h: why, st: 'nav', f: () => go = sel, live: () => ({ off: un || !p.open }) }, ...A.tech.map(id => ({ t: `${A.kit.includes(id) ? '放下' : '带上'}“${TECHS[id].n}”`, h: TECHS[id].make, st: TECHS[id].st, f: () => toggle(id) })).slice(0, 4)]);
+    setOrders([{ t: `前往${p.n}`, h: why, st: 'nav', f: () => go = sel, live: () => ({ off: un || !p.open }) }, ...A.tech.map(id => ({ t: `${A.kit.includes(id) ? '放下' : '带上'}“${TECHS[id].n}”`, h: A.tech.length > 3 ? '' : TECHS[id].make, st: TECHS[id].st, f: () => toggle(id) })).slice(0, 4)]);
     goal(`${p.ch}　${p.n}`);
   }
   async function chart() {
     kit.save('chart'); kit.fleet(false); kit.shot('cruise'); kit.dim(.92, 'open'); go = ''; from = ''; mixT = 1; const lit = state('shuo') === 'lit';
     sel = S().at || (A.planets.ji || A.planets.shuo ? 'shuo' : 'ji'); if (lit && !S().at) sel = 'lian'; for (const k in PLANETS) if (PLANETS[k].art) art(PLANETS[k].art);
-    asking = true; menu(); line(...(A.planets.shuo?.road ? ['洛川', '第五座灯把航道照远了一段。前面有两颗星球，都在呼叫。'] : ['洛川', '这是灯路。一座灯照亮一段航道，灯没接上的地方，船过不去。在看板上选一颗星球。']));
+    asking = true; menu(); line(...(A.planets.shuo?.road ? ['洛川', A.planets.lian?.road ? '第六座灯也接上了。再往前是“霜”，那里的灯是关着的。' : '第五座灯把航道照远了一段。前面有两颗星球，都在呼叫。'] : ['洛川', '这是灯路。一座灯照亮一段航道，灯没接上的地方，船过不去。在看板上选一颗星球。']));
     await until(() => go); asking = false; setOrders([]); const k = go; S().at = k; return k === 'ji' ? kit.G.start() : kit.G.visit();
   }
   function drawChart(g, a, b, K) {
@@ -76,13 +76,13 @@ window.makeAtlas = kit => {
   const wave = (g, x, y, w, h) => { const n = 110, G = (u, c) => Math.exp(-(((u - c) / .016) ** 2)); for (let i = 0; i < n; i++) { const u = i / n, e = G(u, .14) + G(u, .27) + G(u, .40) + (u > .5 && u < .94 ? .5 * Math.abs(Math.sin(u * 70 + kit.T) * Math.sin(u * 23)) : 0); g.fillStyle = al(u < .46 && e > .3 ? GOLD : ICE, .4 + Math.min(.55, e)); const q = 2 + e * h * .8 + Math.random() * 4; g.fillRect(x + i * w / n, y + h - q, w / n * .6, q); } T_(g, '三个音', x + w * .27, y + h + 15 * View.K, 12.5 * View.K, GOLD, 1, 'center'); T_(g, '一句话', x + w * .72, y + h + 15 * View.K, 12.5 * View.K, ICE, 1, 'center'); };
 
   /* ---------- 到访：交给各星球的模块 ---------- */
-  const tools = { ...kit, get S() { return kit.S; }, get T() { return kit.T; }, get orders() { return kit.orders; }, T_, fit, para, head, halo, shade, frame, put, paint, pic, ok, wave, truth, record, learn, state };
+  const tools = { ...kit, get S() { return kit.S; }, get T() { return kit.T; }, get orders() { return kit.orders; }, T_, fit, para, head, halo, shade, frame, put, paint, pic, ok, wave, truth, record, learn, state, known: c => A.words[c] || [], owns: id => A.tech.includes(id), learnWord(c, w) { const L = A.words[c] ||= []; if (!L.includes(w)) L.push(w); keep(); } };
   const mods = {}, mod = () => { const k = S().at; return mods[k] ||= window.Visits[k](tools); };
   const inChart = () => S().scene === 'chart', inVisit = () => S().scene === 'visit', on = () => inChart() || inVisit();
   const inHot = b => hot.find(h => b.x >= h[0] && b.x <= h[2] && b.y >= h[1] && b.y <= h[3]);
   const nodeAt = b => { let c = null, d = 40; for (const k in PLANETS) { const [x, y] = spot(k), q = Math.hypot(b.x - x, (b.y - y - (PLANETS[k].at[1] < 0 ? -12 : 14)) * 1.1); if (q < d) { d = q; c = k; } } return c; };
   return {
-    on, chart, visit: () => mod().run(), record, has: id => A.kit.includes(id), state, get data() { return A; },
+    on, chart, visit: () => mod().run(), record, has: id => A.kit.includes(id), state, get data() { return A; }, peek: () => inVisit() && mod().peek?.(),   // peek 给测试看模块里面的状态
     wipe() { A = blank(); keep(); },
     back(g) { g.globalCompositeOperation = 'source-over'; if (inVisit()) return mod().back(g); const p = PLANETS[sel]; if (!p) return; const q = PLANETS[from], k = (p.art ? mixT : 0) + (q?.art ? 1 - mixT : 0); g.fillStyle = `rgba(1,4,10,${k})`; g.fillRect(0, 0, BW, BH); if (q?.art && mixT < 1) paint(g, q.art, 1 - mixT); if (p.art) paint(g, p.art, (state(sel) === 'dark' ? .55 : 1) * mixT); shade(g, RAIL() - 78, BH - RAIL() + 78); },
     side(g, ...a) { inVisit() ? mod().side(g, ...a) : sideChart(g, ...a); }, center(g, ...a) { inVisit() ? mod().center(g, ...a) : drawChart(g, ...a); },
