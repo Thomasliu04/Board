@@ -20,7 +20,7 @@ window.makeStations = kit => {
     burn: 10,                                                                                // 全速一段，舰体的损耗
     heal: d => ({ hull: 2 * S().crew.fix * d, dr: 10 * S().crew.bay * d }),                  // 航行时损管班和机库班修好的量
     look: () => S().crew.watch >= 3 ? 1 : 0,                                                 // 瞭望班多给的分析时间
-    charge: () => (.85 + .15 * S().crew.gun) * (S().over ? 1.8 : 1) * (S().mode === 'fight' ? { slow: 1.3, mid: 1, fast: .6 }[S().spd] : 1),
+    charge: () => (.85 + .15 * S().crew.gun) * (S().over ? 1.8 : 1) * (fight() ? { slow: 1.3, mid: 1, fast: .6 }[S().spd] : 1),
     shield: () => S().over ? 2.2 : 1,
     hit: () => ({ slow: 1.25, mid: 1, fast: .6 })[S().spd],                                  // 交战时望舒号挨打的伤势
     belt: () => ({ slow: .74, mid: 1, fast: 1.3 })[S().spd],                                 // 碎石带里的速度
@@ -29,9 +29,9 @@ window.makeStations = kit => {
     mend: () => (S().crew.fix - 1) * .25,
     drag: e => well && Math.hypot(e.x - well.x, e.z - well.z) < 15 ? .2 : 1                  // 引力井里的敌机
   };
-  const free = () => kit.orders.length > 0 && !S().done && !S().tuning && !kit.tool && S().mode !== 'fight';
+  const free = () => kit.orders.length > 0 && !S().done && !S().tuning && !kit.tool && !fight();
   const tell = (who, t, quiet) => { note = t; noteT = 5; if (!quiet && free()) line(who, t); }, no = () => Snd.beep(150, .16, .12, 'square', 110);
-  const fight = () => S().mode === 'fight', belt = () => S().mode === 'belt', stand = () => S().mode === 'stand', away = () => ['guard', 'fight', 'peace'].includes(S().scene);
+  const plan = () => S().mode === 'plan', fight = () => S().mode === 'fight' || plan(), belt = () => S().mode === 'belt', stand = () => S().mode === 'stand', away = () => ['guard', 'fight', 'peace'].includes(S().scene);
 
   /* ---------- 画图的小工具 ---------- */
   const T = (t, x, y, s = 15, c = WHT, a = 1, q = 'left', w = 500) => label(g, t, x, y, s * fs, c, a, q, w);
@@ -61,7 +61,7 @@ window.makeStations = kit => {
       for (let i = 0; i < n; i++) { const u = i / n, e = E(u), h = 3 + e * 76 + Math.random() * 13, on = Math.abs(u - tune) < .03; g.fillStyle = al(f ? HOT : e > .3 ? GOLD : ICE, on ? 1 : .4 + Math.min(.4, e)); g.fillRect(L + u * w, base - h, w / n * .62, h); }
       for (let r = 0; r < 10; r++) for (let i = 0; i < 58; i++) { const u = i / 58, v = E(u + Math.sin(r * .6 - kit.T * 2) * .006) * (.4 + Math.random() * .5) * (1 - r / 13) + Math.random() * .14; if (v > .05) { g.fillStyle = al(f ? HOT : v > .3 ? GOLD : ICE, Math.min(.9, v)); g.fillRect(L + u * w, base + 5 + r * 4, w / 58 * .85, 3); } }
       const X = L + tune * w; g.fillStyle = al(WHT, .1); g.fillRect(X - .03 * w, 14, .06 * w, base + 30); stroke(g, [[X, 12], [X, base + 46]], WHT, 1, 2); g.fillStyle = al(WHT, 1); g.fillRect(X - 7, 8, 14, 7);
-      if (f) { const q = s.jam > 0 ? `正在恢复，还要 ${Math.ceil(s.jam)} 秒` : '跟住橙色的峰，压住它们的通讯'; T(q, L, 192, 17, s.jam > 0 ? ICE : WHT, 1, 'left', 600); g.fillStyle = al(ICE, .15); g.fillRect(L, 206, w, 9); g.fillStyle = al(GOLD, 1); g.fillRect(L, 206, w * Math.min(1, held), 9); return; }
+      if (f) { const q = plan() ? '时间停着，执行时才能干扰' : s.jam > 0 ? `正在恢复，还要 ${Math.ceil(s.jam)} 秒` : '跟住橙色的峰，压住它们的通讯'; T(q, L, 192, 17, s.jam > 0 ? ICE : WHT, 1, 'left', 600); g.fillStyle = al(ICE, .15); g.fillRect(L, 206, w, 9); g.fillStyle = al(GOLD, 1); g.fillRect(L, 206, w * Math.min(1, held), 9); return; }
       const b = best(), q = b ? b.q : 0, t = q > .06 ? [...TAPE[b.k].t].map((c, i) => hash(i + 60) < q * 1.25 ? c : '·').join('') : '只有噪声。拖动指针，找一个峰。'; T(t, L, 193, 16, q > .8 ? WHT : ICE, .95, 'left', 600); if (q > .8) T(TAPE[b.k].e(), L, 219, 15, GOLD); else T(s.heard[loc()] ? '这一站的磁带已经录过了' : '每到一站，磁带只够录一段', L, 219, 15, ICE, .8);
     },
     down(p) { drag = 1; this.move(p); }, move(p) { if (drag) { tune = clamp((p[0] - 16) / (W - 32), 0, 1); Snd.beep(300 + 900 * tune, .03, .025); } }, key(x) { tune = clamp(tune + x * .01, 0, 1); },
@@ -79,7 +79,7 @@ window.makeStations = kit => {
         const f = fight(), P = f ? p => [cx + p.x * 3.3, cy + (p.z + 2) * 2.05] : p => [cx + p.x * 6, cy - p.y * 5.4]; g.strokeStyle = al(ICE, .16); g.lineWidth = .7; g.beginPath(); for (let i = -7; i <= 7; i++) { g.moveTo(cx + i * 32, 8); g.lineTo(cx + i * 32, H - 8); } for (let i = -3; i <= 3; i++) { g.moveTo(12, cy + i * 32); g.lineTo(W - 12, cy + i * 32); } g.stroke();
         if (f) { for (const e of kit.foes) if (e.n > 0) { const [x, y] = P(e); gleam(g, x, y, 8 + e.n / 26, HOT); T(String(Math.round(e.n)), x + 12, y - 8, 13, HOT); } kit.wings.forEach(w => { if (w.n > 0) { const [x, y] = P(w); gleam(g, x, y, 7 + w.n / 40, ICE); } }); const [x, y] = P({ x: 0, z: 38 }); stroke(g, [[x, y - 8], [x + 6, y + 6], [x - 6, y + 6], [x, y - 8]], WHT, 1, 1.6); if (well) { const [a, b] = P(well); for (let i = 0; i < 4; i++) ring(a, b, 50 * ((i / 4 - kit.T * .5 % .25 + .25) % 1), GOLD, .8, 1.4); } }
         else { for (const r of View.rocks) if (r.visible && r.position.z < 0) { const [x, y] = P(r.position), k = clamp(1 + r.position.z / 230, 0, 1); ring(x, y, r.scale.x * 6, r.userData.bad ? HOT : ICE, .25 + .75 * k, 1 + k * 1.6); } const [x, y] = P({ x: kit.pos[0], y: kit.pos[1] }); gleam(g, x, y, 12, WHT); ring(x, y, 16, WHT, .9, 1.4); }
-        if (hov) { ring(...hov, f ? 48 : 58, GOLD, s.probes ? .9 : .3, 1.4); } T(f ? '点一处，那里的敌机会被拖慢' : '点一处，附近的石头会被推开', 14, 24, 15, WHT, .95, 'left', 600); return this.left();
+        if (hov && !plan()) { ring(...hov, f ? 48 : 58, GOLD, s.probes ? .9 : .3, 1.4); } T(plan() ? '投一枚探针，就能更准地猜到它的动向' : f ? '点一处，那里的敌机会被拖慢' : '点一处，附近的石头会被推开', 14, 24, 15, WHT, .95, 'left', 600); return this.left();
       }
       if (away()) { for (let k = 9; k >= 0; k--) stroke(g, Array.from({ length: 70 }, (_, i) => { const u = i / 69; return [40 + k * 5 + u * 350, 190 - k * 9 - 96 * Math.exp(-(((u - .6) / .07) ** 2)) - 44 * Math.exp(-(((u - .3) / .1) ** 2)) - Math.sin(u * 40 + k + kit.T) * 1.5]; }), k ? ICE : WHT, .9 - k * .08, 1); T('拾光号', 160, 116, 15, GOLD, 1, 'center', 600); T('守卫', 290, 64, 15, HOT, 1, 'center', 600); T('它的质量全压在残骸前面，像一面盾', 14, 24, 15, WHT, .95, 'left', 600); return this.left(); }
       if (s.scene === 'enc') { const a = s.an, on = a?.ev.grav, q = kit.sense(); for (let k = 9; k >= 0; k--) stroke(g, Array.from({ length: 80 }, (_, i) => { const u = i / 79; return [40 + k * 5 + u * 350, 190 - k * 9 - (on ? q.m * 120 * Math.exp(-(((u - q.c) / q.w) ** 2)) : Math.random() * 16) - Math.sin(u * 40 + k + kit.T) * 1.5]; }), k ? ICE : on ? GOLD : WHT, .9 - k * .08, 1); T(on ? '读数已经清楚' : '太远了，全是噪声', 14, 24, 15, on ? GOLD : WHT, 1, 'left', 600); return this.left(); }
@@ -89,12 +89,12 @@ window.makeStations = kit => {
     },
     left() { const n = S().probes; T('探针', W - 92, H - 12, 15, WHT, .9); for (let i = 0; i < 3; i++) { const x = W - 48 + i * 15, y = H - 17; stroke(g, [[x, y - 6], [x + 5, y], [x, y + 6], [x - 5, y], [x, y - 6]], i < n ? GOLD : ICE, i < n ? 1 : .35, 1.4); if (i < n) gleam(g, x, y, 7, GOLD); } },
     down(p) {
-      const s = S(); if (belt() || fight()) { if (!s.probes) return no(); s.probes--; Snd.beep(90, .6, .25, 'sine', 40); if (fight()) { well = { x: (p[0] - 240) / 3.3, z: (p[1] - 118) / 2.05 - 2, t: 9 }; tell('祁遥', '引力井张开了，能拖住它们几秒！'); } else { const x = (p[0] - 240) / 6, y = (118 - p[1]) / 5.4; let n = 0; for (const r of View.rocks) if (r.visible && r.position.z < -6 && Math.hypot(r.position.x - x, r.position.y - y) < 10) { const a = Math.atan2(r.position.y - y, r.position.x - x); r.userData.vx = Math.cos(a) * 16; r.userData.vy = Math.sin(a) * 16; n++; } tell('祁遥', n ? `推开了 ${n} 块石头！` : '那里没有石头，白投了一枚。'); } return; }
+      const s = S(); if (plan()) return; if (belt() || fight()) { if (!s.probes) return no(); s.probes--; Snd.beep(90, .6, .25, 'sine', 40); if (fight()) { well = { x: (p[0] - 240) / 3.3, z: (p[1] - 118) / 2.05 - 2, t: 9 }; tell('祁遥', '引力井张开了，能拖住它们几秒！'); } else { const x = (p[0] - 240) / 6, y = (118 - p[1]) / 5.4; let n = 0; for (const r of View.rocks) if (r.visible && r.position.z < -6 && Math.hypot(r.position.x - x, r.position.y - y) < 10) { const a = Math.atan2(r.position.y - y, r.position.x - x); r.userData.vx = Math.cos(a) * 16; r.userData.vy = Math.sin(a) * 16; n++; } tell('祁遥', n ? `推开了 ${n} 块石头！` : '那里没有石头，白投了一枚。'); } return; }
       if (s.scene === 'enc' || away()) return; for (const k in SEEK) if (near(p, SEEK[k][1] + 40, SEEK[k][2], 78) && !s.seen.includes(k) && !s.probed[k]) { pickN = k; Snd.tick(); }
     },
     key(x) { const s = S(); if (belt() || fight() || away()) return; const L = Object.keys(SEEK).filter(k => !s.seen.includes(k) && !s.probed[k]); if (L.length) pickN = L[(L.indexOf(pickN) + x + L.length) % L.length] || L[0]; },
     acts() {
-      const s = S(); if (belt() || fight() || away()) return []; if (s.scene === 'enc') { const can = kit.canProbe(); return s.an?.ev.grav ? [] : [{ t: '就近投一枚探针', h: '直接读出重力，不花分析时间', off: !can || !s.probes, f() { s.probes--; kit.probe(); } }]; }
+      const s = S(); if (plan()) return [{ t: s.calib ? '推演已经校准' : '投一枚探针校准推演', h: s.calib ? `把握 ${Math.round(kit.plan.sure() * 100)}%` : '推演的把握 +14%', off: s.calib || !s.probes, f() { s.probes--; s.calib = 1; Snd.beep(320, .7, .14, 'triangle', 90); tell('祁遥', '它的质量在往哪边移，我看得见了。'); } }]; if (belt() || fight() || away()) return []; if (s.scene === 'enc') { const can = kit.canProbe(); return s.an?.ev.grav ? [] : [{ t: '就近投一枚探针', h: '直接读出重力，不花分析时间', off: !can || !s.probes, f() { s.probes--; kit.probe(); } }]; }
       const ok = pickN && !s.seen.includes(pickN) && !s.probed[pickN]; return [{ t: ok ? `向${SEEK[pickN][0]}投放探针` : '先在图上选一个目标', h: ok ? `还剩 ${s.probes} 枚，全程不补充` : '全程只有三枚', off: !ok || !s.probes, f() { s.probes--; s.probed[pickN] = 1; Snd.beep(320, .7, .14, 'triangle', 90); tell('祁遥', pickN === 'belt' ? '探针进了碎石带，石头的轨迹会先传回来。' : '探针先飞过去了。等我们到，重力读数已经在桌上。'); pickN = ''; } }];
     },
     say: () => S().probes ? '探针只有三枚，我舍不得，可是您说投就投。' : '探针用完了。剩下的路，我们自己看。'
@@ -169,7 +169,7 @@ window.makeStations = kit => {
     },
     down(p) { if (p[0] > 240) return mode(S().gunm === 'line' ? 'fan' : 'line'); if (fight()) return; drag = 1; this.move(p); }, move(p) { if (drag === 1 && !fight()) { setSplit(p); if (!still) { Snd.tick(); still = .12; } } }, key(x) { if (!fight()) { const q = S().split.slice(); q[0] = clamp(q[0] - x * .03, .1, .8); q[2] = clamp(q[2] + x * .03, .1, .8); const t = q[0] + q[1] + q[2]; S().split = q.map(v => v / t); } },
     tick(dt) { still = Math.max(0, still - dt); },
-    acts() { const s = S(), m = { t: s.gunm === 'line' ? '主炮改为散射' : '主炮改为贯穿', h: s.gunm === 'line' ? '打一片，不伤自己人' : '打一线，伤害更高', f: () => mode(s.gunm === 'line' ? 'fan' : 'line') }; if (!fight()) return [m]; const o = (t, h, k, l) => ({ t, h, f() { kit.wingsGo(k); Snd.ok(); tell('凯德', l); } }); return [o('全队回防', '三支编队护住望舒号', 'home', '全队回防，贴着船身打！'), o('拦截', '各自迎向最近的敌机', 'meet', '各编队，咬住离你最近的！'), o('强攻核心', '全部压向守卫', 'core', '全队，目标核心！'), m]; },
+    acts() { const s = S(), m = { t: s.gunm === 'line' ? '主炮改为散射' : '主炮改为贯穿', h: s.gunm === 'line' ? '打一片，不伤自己人' : '打一线，伤害更高', f: () => mode(s.gunm === 'line' ? 'fan' : 'line') }; if (!fight()) return [m]; const o = (t, h, k, l) => ({ t, h, off: kit.plan.phase === 'run' && !kit.plan.redo, f() { if (!kit.wingsGo(k)) return no(); Snd.ok(); tell('凯德', plan() ? '路线替您画好了，看看虚影。' : l); } }); return [o('全队回防', kit.plan.phase === 'run' ? '算作这一轮的紧急改令' : '三支编队护住望舒号', 'home', '全队回防，贴着船身打！'), o('拦截', '各自迎向最近的敌机', 'meet', '各编队，咬住离你最近的！'), o('强攻核心', '全部压向守卫', 'core', '全队，目标核心！'), m]; },
     say: () => fight() ? '下令吧，别等它们先选。' : S().dr < 500 ? '再打一场会很勉强。能谈就谈。' : '枪口朝下，保险开着。这样最好。'
   };
   function mode(m) { S().gunm = m; Snd.beep(700, .06, .1, 'square', 420); tell('凯德', m === 'fan' ? '散射装填。打一片，不伤自己人。' : '贯穿装填。开火前先让出线路。'); }

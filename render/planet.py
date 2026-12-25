@@ -44,17 +44,32 @@ for sc_,th,col in((330,.045,h(5,6,8)),(130,.026,h(16,14,11)),(620,.07,h(1.1,1.3,
 bg=n.a('Background');n.l(prev.outputs[0],bg.inputs[0]);o=n.a('OutputWorld')
 lp=n.a('LightPath');mm=n.a('Math',operation='MULTIPLY',i_1=1);n.l(lp.outputs['Is Camera Ray'],mm.inputs[0]);n.l(mm.outputs[0],bg.inputs[1]);n.l(bg.outputs[0],o.inputs[0])
 # planet
-bpy.ops.mesh.primitive_uv_sphere_add(radius=10,segments=256,ring_count=128);P=bpy.context.object;bpy.ops.object.shade_smooth()
-m,n=mat('p');P.data.materials.append(m);tc=n.a('TexCoord');mp=n.a('Mapping');mp.inputs['Scale'].default_value=(.35,.35,3.1);n.l(tc.outputs['Generated'],mp.inputs[0])
-wn=n.a('TexNoise',i_Scale=2.6,i_Detail=8,i_Roughness=.58);n.l(tc.outputs['Generated'],wn.inputs['Vector'])
+bpy.ops.mesh.primitive_uv_sphere_add(radius=10,segments=512,ring_count=256);P=bpy.context.object;bpy.ops.object.shade_smooth()
+m,n=mat('p');P.data.materials.append(m);tc=n.a('TexCoord');mp=n.a('Mapping');mp.inputs['Scale'].default_value=(.35,.35,3.1);
+cur=n.a('VectorMath',operation='NORMALIZE');n.l(tc.outputs['Object'],cur.inputs[0]);cur=cur.outputs[0]
+import random;random.seed(11)
+ST=[((-.55,-.80,-.24),.095,3.4),((-.10,-.97,.20),.07,-3.6),((-.78,-.60,.16),.055,3.4)]
+for q in range(11):
+    lo=random.uniform(-2.7,-1.0);la=random.uniform(-.75,.8);ST.append(((math.cos(la)*math.cos(lo),math.cos(la)*math.sin(lo),math.sin(la)),random.uniform(.018,.042),random.choice((-1,1))*random.uniform(2.4,3.6)))
+for ce,ra,am in ST:
+    ds=n.a('VectorMath',operation='DISTANCE');n.l(cur,ds.inputs[0]);ds.inputs[1].default_value=ce
+    fr=n.a('MapRange',interpolation_type='SMOOTHERSTEP');n.l(ds.outputs['Value'],fr.inputs[0]);fr.inputs[1].default_value=0;fr.inputs[2].default_value=ra*1.7;fr.inputs[3].default_value=am;fr.inputs[4].default_value=0
+    vr=n.a('VectorRotate',rotation_type='AXIS_ANGLE');n.l(cur,vr.inputs['Vector']);vr.inputs['Axis'].default_value=ce;n.l(fr.outputs[0],vr.inputs['Angle']);cur=vr.outputs[0]
+hf=n.a('VectorMath',operation='MULTIPLY_ADD');hf.inputs[1].default_value=(.5,.5,.5);hf.inputs[2].default_value=(.5,.5,.5);n.l(cur,hf.inputs[0]);GEN=hf.outputs[0]
+n.l(GEN,mp.inputs[0])
+wn=n.a('TexNoise',i_Scale=2.6,i_Detail=8,i_Roughness=.58);n.l(GEN,wn.inputs['Vector'])
 ad=n.a('VectorMath',operation='MULTIPLY_ADD');ad.inputs[1].default_value=(.42,.42,.42);n.l(wn.outputs['Color'],ad.inputs[0]);n.l(mp.outputs[0],ad.inputs[2])
 b=n.a('TexNoise',i_Scale=3.4,i_Detail=14,i_Roughness=.6,i_Distortion=.55);n.l(ad.outputs[0],b.inputs['Vector'])
 col=n.ramp(b.outputs[0],[(.28,h(.035,.045,.07)),(.40,h(.12,.12,.14)),(.48,h(.42,.27,.15)),(.55,h(.68,.47,.27)),(.63,h(.80,.70,.55)),(.74,h(.24,.13,.07))])
+fm=n.a('Mapping');fm.inputs['Scale'].default_value=(1.3,1.3,11);n.l(ad.outputs[0],fm.inputs[0])
+fb=n.a('TexNoise',i_Scale=3.2,i_Detail=15,i_Roughness=.68,i_Distortion=1.1);n.l(fm.outputs[0],fb.inputs['Vector'])
+fr=n.ramp(fb.outputs[0],[(.30,h(.50,.47,.46)),(.5,h(.96,.95,.94)),(.70,h(1.28,1.22,1.14))])
+fx=n.a('MixRGB',blend_type='MULTIPLY',i_0=.85);n.l(col.outputs[0],fx.inputs[1]);n.l(fr.outputs[0],fx.inputs[2]);col=fx
 bs=n.a('BsdfPrincipled',i_Roughness=.85);bs.inputs['Specular IOR Level'].default_value=.1
-bp=n.a('Bump',i_Strength=.35,i_Distance=.25);n.l(b.outputs[0],bp.inputs['Height']);n.l(bp.outputs[0],bs.inputs['Normal']);n.l(col.outputs[0],bs.inputs['Base Color'])
+bp=n.a('Bump',i_Strength=.22,i_Distance=.2);n.l(b.outputs[0],bp.inputs['Height']);n.l(bp.outputs[0],bs.inputs['Normal']);n.l(col.outputs[0],bs.inputs['Base Color'])
 o=n.a('OutputMaterial');n.l(bs.outputs[0],o.inputs[0])
 # atmosphere shell
-bpy.ops.mesh.primitive_uv_sphere_add(radius=10.55,segments=256,ring_count=128);A=bpy.context.object;bpy.ops.object.shade_smooth();A.visible_shadow=False
+bpy.ops.mesh.primitive_uv_sphere_add(radius=10.55,segments=512,ring_count=256);A=bpy.context.object;bpy.ops.object.shade_smooth();A.visible_shadow=False
 m,n=mat('atm');A.data.materials.append(m)
 lw=n.a('LayerWeight',i_Blend=.5);ge=n.a('NewGeometry')
 SUN=(-.86,-.12,.34);L=math.sqrt(sum(q*q for q in SUN));SUN=tuple(q/L for q in SUN)
@@ -68,7 +83,7 @@ tr=n.a('BsdfTransparent');ash=n.a('AddShader');bf=n.a('MixShader');n.l(ge.output
 bpy.ops.mesh.primitive_circle_add(radius=24,vertices=512,fill_type='NGON');R=bpy.context.object
 m,n=mat('ring');R.data.materials.append(m);tc=n.a('TexCoord');ln=n.a('VectorMath',operation='LENGTH');n.l(tc.outputs['Object'],ln.inputs[0])
 cb=n.a('CombineXYZ');n.l(ln.outputs['Value'],cb.inputs[0])
-f1=n.a('TexNoise',i_Scale=1.3,i_Detail=15,i_Roughness=.78);n.l(cb.outputs[0],f1.inputs['Vector'])
+f1=n.a('TexNoise',i_Scale=1.7,i_Detail=15,i_Roughness=.78);n.l(cb.outputs[0],f1.inputs['Vector'])
 gr=n.a('TexNoise',i_Scale=26,i_Detail=6,i_Roughness=.9);n.l(tc.outputs['Object'],gr.inputs['Vector'])
 al=n.ramp(f1.outputs[0],[(.36,h(0,0,0)),(.47,h(.22,.22,.22)),(.56,h(.72,.72,.72)),(.68,h(.95,.95,.95))])
 gz=n.ramp(gr.outputs[0],[(.38,h(.25,.25,.25)),(.6,h(1,1,1))])
@@ -83,7 +98,7 @@ from mathutils import Euler,Vector
 E=Euler((math.radians(17),math.radians(-13),0))
 for q in(P,R):q.rotation_euler=E
 # moon
-bpy.ops.mesh.primitive_uv_sphere_add(radius=1.15,segments=96,ring_count=48,location=(-20.6,-2,.4));M=bpy.context.object;bpy.ops.object.shade_smooth()
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1.15,segments=256,ring_count=128,location=(-20.6,-2,.4));M=bpy.context.object;bpy.ops.object.shade_smooth()
 m,n=mat('moon');M.data.materials.append(m);tc=n.a('TexCoord');nz=n.a('TexNoise',i_Scale=2.2,i_Detail=14,i_Roughness=.65);n.l(tc.outputs['Object'],nz.inputs['Vector'])
 vv=n.a('TexVoronoi',i_Scale=2.6);n.l(tc.outputs['Object'],vv.inputs['Vector']);cr=n.ramp(vv.outputs['Distance'],[(0,h(0,0,0)),(.28,h(.2,.2,.2)),(.36,h(1,1,1)),(.5,h(.6,.6,.6))])
 mx=n.a('MixRGB',blend_type='MULTIPLY',i_0=.6);n.l(nz.outputs[0],mx.inputs[1]);n.l(cr.outputs[0],mx.inputs[2])

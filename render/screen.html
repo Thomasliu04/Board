@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset=utf-8>
-<link rel=stylesheet href="F/fontsource-variable-noto-sans-sc-5.3.2/package/index.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/400.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/500.css"><link rel=stylesheet href="F/fontsource-barlow-condensed-5.3.1/package/600.css">
-<style>body{margin:0;background:#000}</style><canvas id=c width=5760 height=1670></canvas>
+<link rel=stylesheet href="F/@fontsource-variable/noto-sans-sc/index.css"><link rel=stylesheet href="F/@fontsource/barlow-condensed/400.css"><link rel=stylesheet href="F/@fontsource/barlow-condensed/500.css"><link rel=stylesheet href="F/@fontsource/barlow-condensed/600.css">
+<style>body{margin:0;background:#000}</style><canvas id=c width=7680 height=2227></canvas>
 <script>
 // 看板的战术图层。背景 space.png 来自 planet.py
 const W=5760,H=1670,g=c.getContext('2d');let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,G=()=>(R()+R()+R()+R()-2)*1.0;
@@ -10,7 +10,7 @@ const F=(s,w=500)=>`${w} ${s}px "Barlow Condensed","Noto Sans SC Variable"`;
 function line(p,k,a,w=2,d){g.strokeStyle=col(k,a);g.lineWidth=w;g.setLineDash(d||[]);g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke();g.setLineDash([])}
 function txt(s,x,y,sz,k=ICE,a=.9,al='left',w=500){g.font=F(sz,w);g.textAlign=al;g.fillStyle=col(k,a);g.letterSpacing=sz<40?'2px':'0px';g.fillText(s,x,y)}
 function dot(x,y,r,k,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col(WHT,a));q.addColorStop(.18,col(k,a));q.addColorStop(.45,col(k,a*.22));q.addColorStop(1,col(k,0));g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}
-function draw(bg){
+function draw(bg){g.scale(4/3,4/3);g.imageSmoothingQuality='high';
 g.drawImage(bg,0,0,W,H);
 // 侧栏底部压暗
 for(const[x0,x1]of[[0,1500],[W,W-1500]]){const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,'rgba(0,6,14,.72)');q.addColorStop(.65,'rgba(0,6,14,.45)');q.addColorStop(1,'rgba(0,6,14,0)');g.fillStyle=q;g.fillRect(Math.min(x0,x1),0,1500,H)}
@@ -59,5 +59,5 @@ line([[90,H-150],[W-90,H-150]],ICE,.6,3);for(let i=0;i<=232;i++){const X=90+i*24
 g.fillStyle=col(ICE,.14);g.fillRect(90,H-190,2400,40);g.fillStyle=col(GOLD,.3);g.fillRect(2490,H-190,960,40);txt('当前',2500,H-206,38,GOLD,1,'left',600);line([[2490,H-240],[2490,H-60]],GOLD,1,5);
 [[600,'收到求救信号'],[1480,'越过行星环'],[2960,'决策窗口'],[4100,'集群抵达']].forEach(([X,s],i)=>{dot(X,H-150,34,i>1?GOLD:ICE,1);txt(s,X+26,H-206+(i==2?0:0),36,i>1?GOLD:WHT,.9)});
 g.globalCompositeOperation='source-over'}
-addEventListener('load',async()=>{const t='望舒号主战术看板星历接触判定未确认敌意拾光失联年核心仍有热源守卫集群接近速度千米每秒舰队状态体完整护盾炮充能推进剂无人机航道重力剖面信解析当前收到求救越过行环决策窗口抵达第一二编侦察组待命前出　0123';for(const w of[500,600])await document.fonts.load(F(40,w),t);await document.fonts.ready;const i=new Image;i.onload=()=>{draw(i);document.title='ok'};i.src=new URLSearchParams(location.search).get('bg')||'space.png'})
+addEventListener('load',async()=>{const t='望舒号主战术看板星历接触判定未确认敌意拾光失联年核心仍有热源守卫集群接近速度千米每秒舰队状态体完整护盾炮充能推进剂无人机航道重力剖面信解析当前收到求救越过行环决策窗口抵达第一二编侦察组待命前出　0123';for(const w of[500,600])await document.fonts.load(F(40,w),t);await document.fonts.ready;const i=new Image;i.onload=()=>{draw(i);document.title='ok'};i.src=new URLSearchParams(location.search).get('bg')||'space2.png'})
 </script>
