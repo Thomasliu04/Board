@@ -5,7 +5,7 @@ window.makeAtlas = kit => {
   const MAX = 3, KEY = 'wangshu-atlas', RANK = { dark: 0, heard: 1, been: 2, lit: 3 }, NAME = { dark: '未知', heard: '听见呼叫', been: '到访过', lit: '已点亮' };
 
   /* ---------- 存档：跨航程保留 ---------- */
-  const blank = () => ({ planets: {}, tech: [], kit: [], words: {}, truths: {} });
+  const blank = () => ({ planets: {}, tech: [], kit: [], words: {}, truths: {}, fix: [], cause: '', wreck: { cause: ['ram', 'beam', 'own', 'rock'][Math.floor(Math.random() * 4)], old: 1 } });   // wreck：机库里等着查的伤机；fix：查对了、还没用掉的结论；cause：上次查的原因
   let A = blank(); try { A = { ...A, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(A)); } catch (e) { } };
   const linked = k => { const p = PLANETS[k]; return !p.after || !!A.planets[p.after]?.road; };              // 上一座灯修好了，航线才通
@@ -15,6 +15,12 @@ window.makeAtlas = kit => {
   function learn(id) { if (A.tech.includes(id)) return false; A.tech.push(id); if (A.kit.length < MAX) A.kit.push(id); keep(); return true; }
   function toggle(id) { if (!A.tech.includes(id)) return; const i = A.kit.indexOf(id); if (i >= 0) A.kit.splice(i, 1); else if (A.kit.length < MAX) { A.kit.push(id); line(...TECHS[id].say); } else { line('沈砚', '一次最多带三项。先放下一项。'); return; } keep(); Snd.tick(); menu(); }
   const truth = (k, all) => { const p = all.filter(t => t !== A.truths[k]), t = p[Math.floor(Math.random() * p.length)]; A.truths[k] = t; keep(); return t; };
+
+  // 机库：拖回伤机、记下结论、用掉结论
+  const fixed = k => A.fix.includes(k);
+  function tow(cause) { A.wreck = { cause }; keep(); }
+  function settle(r) { A.wreck = null; A.cause = r.cause; if (r.ok && !fixed(r.cause)) A.fix.push(r.cause); keep(); }
+  function spend(L) { A.fix = A.fix.filter(k => !L.includes(k)); keep(); }
 
   /* ---------- 画面 ---------- */
   const imgs = {}, art = (k, hd) => { const u = `art/${hd ? 'hd/' : ''}${k}.webp`; let m = imgs[u]; if (!m) { m = imgs[u] = new Image(); m.src = u; } return m; };
@@ -38,14 +44,14 @@ window.makeAtlas = kit => {
   function choose(k) { if (k === sel) return; from = sel; sel = k; mixT = 0; Snd.tick(); if (PLANETS[k].art) pic(PLANETS[k].art); menu(); }
   function menu() {
     if (!asking) return; const p = PLANETS[sel], st = state(sel), un = st === 'dark', why = un ? `要先修好“${PLANETS[p.after].n}”的灯` : p.open ? p.rule : '听得见呼叫，但这一章还在制作';
-    setOrders([{ t: `前往${p.n}`, h: why, st: 'nav', f: () => go = sel, live: () => ({ off: un || !p.open }) }, ...A.tech.map(id => ({ t: `${A.kit.includes(id) ? '放下' : '带上'}“${TECHS[id].n}”`, h: A.tech.length > 3 ? '' : TECHS[id].make, st: TECHS[id].st, f: () => toggle(id) })).slice(0, 4)]);
+    setOrders([{ t: `前往${p.n}`, h: why, st: 'nav', f: () => go = sel, live: () => ({ off: un || !p.open }) }, ...(A.wreck ? [{ t: '去机库', h: '有一架伤机，还没查清是什么打的', st: 'engine', f: () => go = 'hangar' }] : []), ...A.tech.map(id => ({ t: `${A.kit.includes(id) ? '放下' : '带上'}“${TECHS[id].n}”`, h: A.tech.length > 3 ? '' : TECHS[id].make, st: TECHS[id].st, f: () => toggle(id) })).slice(0, A.wreck ? 3 : 4)]);
     goal(`${p.ch}　${p.n}`);
   }
   async function chart() {
     kit.save('chart'); kit.fleet(false); kit.shot('cruise'); kit.dim(.92, 'open'); go = ''; from = ''; mixT = 1; const lit = state('shuo') === 'lit';
     sel = S().at || (A.planets.ji || A.planets.shuo ? 'shuo' : 'ji'); if (lit && !S().at) sel = 'lian'; for (const k in PLANETS) if (PLANETS[k].art) art(PLANETS[k].art);
     asking = true; menu(); line(...(A.planets.shuo?.road ? ['洛川', A.planets.lian?.road ? '第六座灯也接上了。再往前是“霜”，那里的灯是关着的。' : '第五座灯把航道照远了一段。前面有两颗星球，都在呼叫。'] : ['洛川', '这是灯路。一座灯照亮一段航道，灯没接上的地方，船过不去。在看板上选一颗星球。']));
-    await until(() => go); asking = false; setOrders([]); const k = go; S().at = k; return k === 'ji' ? kit.G.start() : kit.G.visit();
+    await until(() => go); asking = false; setOrders([]); const k = go; if (k === 'hangar') { S().at = sel; await kit.hangar(); return kit.G.chart(); } S().at = k; return k === 'ji' ? kit.G.start() : kit.G.visit();
   }
   function drawChart(g, a, b, K) {
     const nar = View.narrow, y0 = RAIL(), T = kit.T; g.globalCompositeOperation = 'lighter';
@@ -82,7 +88,7 @@ window.makeAtlas = kit => {
   const inHot = b => hot.find(h => b.x >= h[0] && b.x <= h[2] && b.y >= h[1] && b.y <= h[3]);
   const nodeAt = b => { let c = null, d = 40; for (const k in PLANETS) { const [x, y] = spot(k), q = Math.hypot(b.x - x, (b.y - y - (PLANETS[k].at[1] < 0 ? -12 : 14)) * 1.1); if (q < d) { d = q; c = k; } } return c; };
   return {
-    on, chart, visit: () => mod().run(), record, has: id => A.kit.includes(id), state, get data() { return A; }, peek: () => inVisit() && mod().peek?.(),   // peek 给测试看模块里面的状态
+    fixed, tow, settle, spend, on, chart, visit: () => mod().run(), record, has: id => A.kit.includes(id), state, get data() { return A; }, peek: () => inVisit() && mod().peek?.(),   // peek 给测试看模块里面的状态
     wipe() { A = blank(); keep(); },
     back(g) { g.globalCompositeOperation = 'source-over'; if (inVisit()) return mod().back(g); const p = PLANETS[sel]; if (!p) return; const q = PLANETS[from], k = (p.art ? mixT : 0) + (q?.art ? 1 - mixT : 0); g.fillStyle = `rgba(1,4,10,${k})`; g.fillRect(0, 0, BW, BH); if (q?.art && mixT < 1) paint(g, q.art, 1 - mixT); if (p.art) paint(g, p.art, (state(sel) === 'dark' ? .55 : 1) * mixT); shade(g, RAIL() - 78, BH - RAIL() + 78); },
     side(g, ...a) { inVisit() ? mod().side(g, ...a) : sideChart(g, ...a); }, center(g, ...a) { inVisit() ? mod().center(g, ...a) : drawChart(g, ...a); },

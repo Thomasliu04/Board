@@ -21,3 +21,6 @@
 `art/shuo_lit.py` 渲染“朔”被探照灯照亮时的画面，机位与夜间那张一致，游戏里叠在一起用；`art/lib.py` 是共用函数。其余画面取自美术初稿，脚本在项目文件夹里，没有放进仓库。
 
 “涟”的四张图也由脚本生成：`art/lian_sky.py`（夜海）、`art/lian_deep.py`（海底，环境变量 `LAMP=deep` 或 `shoal` 决定灯光落在深处还是浅海）、`art/lian_lamp.py`（透明底的灯）。`art/pn.py` 是噪声函数。水面不在图里，由 `lian.js` 实时画。
+
+## 机库问诊的近景
+`hangar/plates.sh` 渲染 `hangar.js` 用的 22 张图（4 核约 15 分钟）。`kit.py` 是工具，`hangar.py`、`hall.py`、`concept.py` 依次搭出机库和长机，`close.py` 加上伤口、灯光和近景机位，`grade2.py` 调色。贴图路径同样写死为 `/tmp/bl/r/`，`hall.py` 里的星空图 `space2.png` 要改成自己的路径。同一处伤口的手电、暗光、荧光三张机位完全一致，游戏里叠在一起用。

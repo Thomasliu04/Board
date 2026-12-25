@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>望舒号舰桥</title>
-<meta name="claude:search" content="A playable starship bridge in Chinese. A star map shows six planets, three of them playable. Alone in a cinematic control room before one giant curved wall, the player drags scouts past patrol lights on a dark rogue planet, pulls an ocean into shapes to talk with aliens, and on a longer voyage picks a route, reads three instruments with limited time, gives orders on incomplete evidence, opens six crew console panels, crosses an asteroid belt and faces a silent guardian. Battles start with a rehearsed plan. Many endings and hidden truths change each run. A music room plays the original score.">
+<meta name="claude:search" content="A playable starship bridge in Chinese. A star map shows six planets, three of them playable. Alone in a cinematic control room before one giant curved wall, the player drags scouts past patrol lights on a dark rogue planet, pulls an ocean into shapes to talk with aliens, and on a longer voyage picks a route, reads three instruments with limited time, gives orders on incomplete evidence, opens six crew console panels, crosses an asteroid belt and faces a silent guardian. Battles start with a rehearsed plan. Many endings and hidden truths change each run. A hangar lets the player examine a wrecked drone by torchlight and work out what hit it, which helps in the next battle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--ink:#eef8ff;--dim:#a9c4d3;--ice:#a6e0ff;--gold:#ffba60;--hot:#ff8a5c;--c:var(--ice);--glass:#04121ed1;--edge:#a6e0ff4d}
@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 [hidden]{display:none!important}
 main{position:relative;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-main>div{position:absolute;z-index:2}
+main>div,#hg{position:absolute;z-index:2}
 #flash{inset:0;background:radial-gradient(#ff6a3a00 40%,#ff5a2a);opacity:0;pointer-events:none}
 .ui{opacity:0;transition:opacity 1.2s;pointer-events:none}.live .ui{opacity:1;pointer-events:auto}
 
@@ -123,6 +123,67 @@ main>div{position:absolute;z-index:2}
  #pos button{width:52px;font-size:14px;padding:4px 0}#pos svg{width:32px;height:32px}
  #wings{gap:4px}#wings button{width:58px;min-height:60px;padding:5px 6px;grid-template-columns:1fr}#wings b{font-size:18px;order:0}#wings em{font-size:14px;line-height:1.2}#wings svg{height:5px}
 }
+/* 机库：残骸问诊，见 hangar.js */
+#hg{z-index:6!important;inset:0;background:#04070b}
+#hg-view{position:absolute;inset:0;overflow:hidden}
+#hg canvas{display:block}
+#hg-cv{width:100%;height:100%;touch-action:none;cursor:none}
+#hg.wide #hg-cv{cursor:default}
+#hg-view>*:not(#hg-cv){position:absolute}
+#hg-spots{left:0;top:0}
+#hg-top{background:linear-gradient(#04070be0,#04070b00);padding-bottom:26px!important;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:10px clamp(12px,2vw,28px);pointer-events:none;text-shadow:0 0 8px #000}
+#hg-top>*{pointer-events:auto}
+#hg h1{margin:0;font-size:22px;font-weight:600;line-height:44px}
+#hg-back,#hg-out{min-height:44px;padding:0 16px;background:#0b1824e0}
+#hg-mute{margin-left:auto;background:#0b1824e0;min-height:44px;padding:0 12px;color:var(--dim)}
+#hg .spot{transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;border:2px solid var(--gold);background:#ffb65514}
+#hg .spot:hover{background:#ffb65544}
+#hg .spot span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:17px;font-weight:500;text-shadow:0 0 6px #000,0 0 3px #000;padding-top:3px;pointer-events:none}
+#hg .spot[data-s=hatch] span{top:auto;bottom:100%;padding:0 0 3px}
+#hg .spot.done{border-color:var(--ice);background:#9fdcff14}
+#hg .spot.done span{color:var(--ice)}
+#hg-hint:empty{visibility:hidden}
+#hg-hint{background:#04070bb8;padding:4px 14px;left:50%;transform:translateX(-50%);bottom:172px;width:max-content;max-width:min(620px,90%);text-align:center;font-size:18px;text-shadow:0 0 8px #000,0 0 3px #000;margin:0;pointer-events:none}
+#hg-pane{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(12px,2vw,28px);align-items:end;padding:0 clamp(12px,2vw,28px) clamp(12px,2vh,22px);pointer-events:none}
+#hg-pane>*{pointer-events:auto}
+#hg-tools{display:flex;gap:8px}
+#hg-tools button{min-height:52px;padding:0 18px;background:#0b1824e6;font-size:17px;font-weight:500;white-space:nowrap}
+#hg-tools button[aria-pressed=true]{background:var(--gold);color:#1a1004}
+#hg-tools #hg-uv[aria-pressed=true]{background:#8f7bff;color:#0a0620}
+#hg-cards{display:flex;gap:10px;justify-content:center;margin:0;padding:0;list-style:none}
+#hg-cards li{border-top:2px solid var(--edge);width:min(196px,24%);height:138px;background:#0b1824e6;overflow:hidden;font-size:14px;line-height:1.35;color:var(--dim)}
+#hg-cards li.none{height:auto;align-self:end}
+#hg-cards li b{display:block;padding:6px 9px 0;font-weight:500;font-size:14px}
+#hg-cards li p{margin:0;padding:5px 9px 6px;color:var(--ink)}
+#hg-cards canvas{width:100%;height:66px;object-fit:cover}
+#hg-say{min-height:52px;padding:0 24px;background:var(--gold);color:#1a1004;font-size:18px;font-weight:600;white-space:nowrap}
+#hg-say:disabled{background:#26323c;color:#93a4b1;cursor:default}
+#hg .sheet{position:absolute;inset:0;display:grid;place-items:center;background:#03060ac9;z-index:5;overflow:auto;padding:16px}
+#hg .sheet>div{border:1px solid var(--edge);border-top:3px solid var(--gold);width:min(760px,100%);background:#0b1722;padding:22px clamp(16px,3vw,30px) 24px}
+#hg h2{margin:0 0 8px;font-size:28px;line-height:1.25;font-weight:600}
+#hg .sheet p{margin:0 0 12px}
+#hg-why{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#hg-why button{text-align:left;padding:12px 14px;background:#142737;line-height:1.45}
+#hg-why button:hover{background:#21425b}
+#hg-why b{display:block;font-size:19px;font-weight:600}
+#hg-why span,#hg .small{color:var(--dim);font-size:15px}
+#hg .row{display:flex;flex-wrap:wrap;gap:10px}
+#hg .row button{min-height:48px;padding:0 20px;background:#1c3a50;font-weight:500}
+#hg .row button.go{background:var(--gold);color:#1a1004;font-weight:600}
+#hg-ev{margin:0 0 12px;padding:0;list-style:none}
+#hg-ev li{padding:7px 0;border-top:1px solid #223a4c}
+#hg-ev b{font-weight:600;color:var(--ice);margin-right:8px}
+#hg-tape canvas{width:100%;height:150px;background:#050b11;margin:4px 0 12px}
+#hg-load{inset:0;display:grid;place-items:center;background:#04070b;z-index:4;font-size:18px;color:var(--dim)}
+@media(max-width:820px){
+#hg-view{bottom:auto;height:calc(100% - 252px)}
+#hg-pane{height:252px;align-content:start;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;background:#070d13}
+#hg-cards{grid-column:1/-1;grid-row:2;gap:6px}#hg-cards li{flex:1;width:auto;height:156px;font-size:13px}#hg-cards li.none{height:auto;align-self:stretch}#hg-cards li b,#hg-cards li p{padding-left:6px;padding-right:5px;font-size:13px}#hg-cards canvas{height:54px}
+#hg-tools button{padding:0 13px;font-size:16px}#hg-say{padding:0 14px;font-size:16px}
+#hg-hint{bottom:12px;font-size:16px}
+#hg-why{grid-template-columns:1fr}#hg .spot{width:52px;height:52px}#hg .spot span{font-size:15px}#hg h1{font-size:18px}#hg h2{font-size:24px}
+}
+@media(max-height:560px) and (min-width:821px){#hg-cards li{height:auto}#hg-cards canvas{height:28px}#hg-cards li b{padding-top:3px}#hg-hint{bottom:auto;top:12px;max-width:58%;font-size:16px;z-index:1}#hg-cards li p{padding-top:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -144,6 +205,23 @@ main>div{position:absolute;z-index:2}
  <div id="title"><h1>望舒号</h1><p>控制室里只有你一个人，看板的另一端是一千二百架无人机。</p><p class="ear">有配乐和音效。听不到时，请调高媒体音量；在微信等应用里打开的，换成系统浏览器再试。</p><div><button id="go">点亮控制室</button><button id="listen0" class="alt">音乐室</button></div></div>
  <section id="room" hidden aria-label="音乐室"></section>
  <div id="end" hidden role="dialog" aria-label="航行日志"></div>
+ <section id="hg" class="wide" hidden aria-label="无人机机库">
+  <div id="hg-view">
+  <canvas id="hg-cv" tabindex="0" aria-label="机库和无人机近景，移动光标照亮"></canvas>
+  <div id="hg-spots"></div>
+  <div id="hg-top"><button id="hg-out">离开机库</button><button id="hg-back" hidden>退后</button><h1 id="hg-name">无人机机库</h1><button id="hg-mute">静音</button></div>
+  <p id="hg-hint" aria-live="polite"></p>
+  <div id="hg-load">正在走进机库…</div>
+  </div>
+  <div id="hg-pane">
+  <div id="hg-tools"><button id="hg-torch" aria-pressed="true">手电</button><button id="hg-uv" aria-pressed="false">荧光灯</button></div>
+  <ul id="hg-cards"></ul>
+  <button id="hg-say" disabled>下结论</button>
+  </div>
+  <div class="sheet" id="hg-tape" role="dialog" aria-modal="true" aria-label="飞行记录仪" hidden><div><h2>飞行记录仪，最后八秒</h2><canvas id="hg-wave"></canvas><p id="hg-heard" aria-live="polite">正在播放…</p><div class="row"><button id="hg-again">再听一遍</button><button class="go" id="hg-keep" disabled>收下这段录音</button></div></div></div>
+  <div class="sheet" id="hg-judge" role="dialog" aria-modal="true" aria-label="下结论" hidden><div><h2>是什么打伤了它？</h2><ul id="hg-ev"></ul><div id="hg-why"></div><div class="row"><button id="hg-more">再查一会儿</button></div></div></div>
+  <div class="sheet" id="hg-end" role="dialog" aria-modal="true" aria-label="结果" hidden><div><h2 id="hg-et"></h2><p id="hg-ep"></p><ul id="hg-el" style="margin:0 0 12px;padding-left:1.2em"></ul><p id="hg-en"></p><p class="small" id="hg-es"></p><div class="row"><button class="go" id="hg-next">离开机库</button></div></div></div>
+ </section>
 </main>
 <script src="three.min.js"></script>
 <script src="view.js"></script>
@@ -158,6 +236,7 @@ main>div{position:absolute;z-index:2}
 <script src="consoles.js"></script>
 <script src="musicroom.js"></script>
 <script src="plan.js"></script>
+<script src="hangar.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
