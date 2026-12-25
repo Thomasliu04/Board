@@ -1,7 +1,7 @@
 /* 航程：航路图、分析、下令与后果。game.js 通过 kit 把状态、画线工具和对白工具借给这里。
    遭遇本身写在 encounters.js。 */
 window.makeVoyage = kit => {
-  const { ICE, GOLD, HOT, WHT, al, font, stroke, label, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd } = kit, TAU = 6.2832, { BW, BH } = View, Enc = window.Encounters;
+  const { ICE, GOLD, HOT, WHT, al, stroke, bracket, gleam, clamp, say, line, ask, setOrders, until, wait, goal, Snd, Z, cols, T_, width, fit, para, halo, head, stat, crew, note, meter } = kit, TAU = 6.2832, { BW, BH } = View, Enc = window.Encounters;
   const DAYS = 9, FULL = 5, planet = new Image(); planet.src = 'planet.webp';
   const S = () => kit.S, on = () => S().scene === 'map' || S().scene === 'enc';
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
@@ -92,37 +92,47 @@ window.makeVoyage = kit => {
   }
 
   /* ---------- 画图 ---------- */
-  const T_ = (g, t, x, y, s, c = WHT, a = 1, q = 'left', w = 500) => { const m = g.globalCompositeOperation; g.globalCompositeOperation = 'source-over'; label(g, t, x, y, s, c, a, q, w); g.globalCompositeOperation = m; };
-  const fit = (g, t, x, y, s, w, c = WHT, a = 1, q = 'left', b = 500) => { g.font = font(s, b); const k = Math.min(1, w / g.measureText(t).width); T_(g, t, x, y, s * k, c, a, q, b); };
-  const head = (g, s, x, y, W, c = ICE, v = '') => { const K = View.K; T_(g, s, x, y, 15 * K, WHT, .98, 'left', 600); if (v) T_(g, v, x + W, y, 15 * K, c, .95, 'right', 600); stroke(g, [[x, y + 6], [x + W, y + 6]], c, .5, .6); stroke(g, [[x, y + 6], [x + 24, y + 6]], c, 1, 1.8); };
   const globe = (g, x, y, w, a) => { if (!planet.naturalWidth) return; const h = w * planet.naturalHeight / planet.naturalWidth, m = g.globalCompositeOperation; g.globalCompositeOperation = 'source-over'; g.globalAlpha = a; g.drawImage(planet, x - w / 2, y - h / 2, w, h); g.globalAlpha = 1; g.globalCompositeOperation = m; };
   const gem = (g, x, y, r, c) => { gleam(g, x, y, r * 2, c, .9); stroke(g, [[x, y - r], [x + r, y], [x, y + r], [x - r, y], [x, y - r]], c, 1, 1.5); };
-  const lines = (g, L, x, y, w, h) => L.forEach(([who, t], i) => { const K = View.K; T_(g, who, x, y + i * h, 14.5 * K, ICE, 1, 'left', 600); fit(g, t, x + 38 * K, y + i * h, 14.5 * K, w - 38 * K); });
   let hot = [];   // 看板上可以点的区域：[x0, y0, x1, y1, 做什么]
+  const tags = {};   // 航路图上每个站名占的地方：[x0, y0, x1, y1]
 
-  // 左右两栏，随固定版面一起约每秒重画 8 次
+  // 左右两栏，随固定版面一起约每秒重画 8 次。字号和版面规则见 type.js；tight 是小窗口，正文放大后要省掉一些装饰
   function side(g, x0, x1, top, ty) {
-    const s = S(), K = View.K, lx = 27, lw = x0 - 62, rx = x1 + 35, rw = BW - 27 - rx, row = 22 * K; hot = [];
-    const bar = (n, v, t, c, y) => { T_(g, n, lx, y, 13.5 * K, WHT, .9); const N = 32, bx = lx + 56 * K, bw = lw - 56 * K - 46 * K; for (let j = 0; j < N; j++) { g.fillStyle = al(c, j / N < v ? .85 : .13); g.fillRect(bx + j * bw / N, y - 9 * K, bw / N * .6, 10 * K); } T_(g, t, lx + lw, y, 15.5 * K, c, 1, 'right', 600); };
+    const K = View.K, tight = K > 1.2, big = Math.min(K, 1.25), s = S(), { lx, lw, rx, rw } = cols(); hot = [];
     if (s.scene === 'map') {
-      head(g, '航程', lx, top, lw); bar('舰体', s.hull / 100, Math.round(s.hull) + '%', s.hull < 40 ? HOT : ICE, top + 26 * K); bar('无人机', s.dr / 1200, String(s.dr), s.dr < 500 ? HOT : ICE, top + 26 * K + row); bar('时间', s.days / DAYS, Math.max(0, s.days) + ' 天', s.days < FULL ? HOT : GOLD, top + 26 * K + row * 2);
-      const y = top + 44 * K + row * 3; head(g, '航程日志', lx, y, lw, ICE, s.saved ? `已救 ${s.saved} 人` : ''); const L = s.log.length ? s.log.slice(-4) : [{ t: '刚刚出发' }]; L.forEach((l, i) => { const Y = y + 30 * K + i * 25 * K; g.fillStyle = al(ICE, .95); g.fillRect(lx, Y - 11 * K, 3, 14 * K); fit(g, l.t, lx + 11, Y, 14.5 * K, lw - 12); });
-      const q = info(pick || 'calls'); head(g, q.n, rx, top, rw, GOLD, '选中'); (q.facts || []).forEach((t, i) => fit(g, t, rx, top + 27 * K + i * 21 * K, 14.5 * K, rw)); const y2 = top + 115 * K; head(g, '船员意见', rx, y2, rw); lines(g, q.crew || [], rx, y2 + 27 * K, rw, 24 * K);
-      const y3 = Math.max(y2 + 120 * K, ty - 108), n = 12, h0 = ty - 34 - y3 - 14; if (h0 > 14) { head(g, '微弱信号强度', rx, y3, rw, HOT, '每天变弱'); const now = DAYS - s.days; for (let i = 0; i < n; i++) { const h = h0 * Math.pow(.84, i); g.fillStyle = al(i <= now ? ICE : HOT, i <= now ? .85 : .4); g.fillRect(rx + i * rw / n, ty - 34 - h, rw / n * .68, h); } T_(g, '今天', rx + (Math.min(n - 1, now) + .34) * rw / n, ty - 18, 13 * K, WHT, .9, 'center'); }
+      // 左栏：信号还能撑几天，字最大；一排柱子是它一天天变弱，橙红的几天会有冷冻舱断电
+      const d = Math.max(0, s.days), now = Math.max(0, DAYS - d), n = now + d + 1; let y;   // 修好的灯会多给几天，柱子跟着加
+      head(g, '微弱信号', lx, top, lw, ICE, '每天变弱'); y = stat(g, '还能撑', Math.max(0, s.days), '天', lx, top + 30 * K, Z.xl, s.days < FULL ? HOT : WHT);
+      if (!tight) { y += 14; for (let i = 0; i < n; i++) { const h = 30 * Math.pow(.84, i), c = i === now ? WHT : d - i + now < FULL ? HOT : ICE; g.fillStyle = al(c, i < now ? .22 : i === now ? 1 : .55); g.fillRect(lx + i * lw / n, y + 30 - h, lw / n * .7, h); } y += 30; }
+      y += 6 + 22 * K; let Y = y; [['舰体', Math.round(s.hull), '%', s.hull < 40], ['无人机', s.dr, '架', s.dr < 500], ['已救起', s.saved, '人', 0]].forEach(([n, v, u, bad], i) => { Y = stat(g, n, v, u, lx + i * lw / 3, y, 21 * big, bad ? HOT : WHT); });
+      y = Y + 14 + 22 * K; head(g, '航程日志', lx, y, lw); y += 27 * K; const L = s.log.length ? s.log : [{ t: '刚刚出发' }], m = Math.max(1, Math.floor((ty - 22 - y) / (23 * K)) + 1); L.slice(-m).forEach((l, i, a) => { const on = i === a.length - 1; g.fillStyle = al(on ? WHT : ICE, on ? .95 : .5); g.fillRect(lx, y - 10 * K, 2.5, 12 * K); fit(g, l.t, lx + 11, y, 14.5 * K, lw - 12, WHT, on ? .95 : .66); y += 23 * K; });
+      // 右栏：选中的一站
+      const q = info(pick || 'calls'), c = s.flow ? 0 : cost(s.node, pick); head(g, '下一站', rx, top, rw, GOLD); y = top + 20 * K + Z.l * 1.15; fit(g, q.n, rx, y, Z.l * 1.2, rw, WHT, 1, 'left', 600);
+      y += 10 + Z.m; if (c !== null) { const t = c ? `花 ${c} 天` : '不花天数'; T_(g, t, rx, y, Z.m, GOLD, 1, 'left', 600); if (q.tag) fit(g, q.tag, rx + width(g, t, Z.m, 600) + 11 * K, y, Z.s, rw - width(g, t, Z.m, 600) - 11 * K, ICE, .85); }
+      y += 15 + 16 * K; for (const t of q.facts || []) y = para(g, t, rx, y, 14.5 * K, rw, WHT, .9) + 1; y += 9 + 14 * K; if (q.crew) crew(g, q.crew, rx, y, rw, ty - 14);
       return;
     }
-    const d = D(); if (!d || !s.an) { if (d) { head(g, d.name, lx, top, lw, GOLD); d.facts.forEach((t, i) => fit(g, t, lx, top + 27 * K + i * 21 * K, 14.5 * K, lw)); } return; }
-    const B = budget(), n = spent(); head(g, '分析', lx, top, lw, GOLD, s.an.ready ? '等待下令' : `还剩 ${left()} 份时间`); for (let i = 0; i < Math.max(B, n); i++) { const w = lw / Math.max(B, n); g.fillStyle = al(i < n ? ICE : GOLD, i < n ? .25 : 1); g.fillRect(lx + i * w, top + 12, w - 5, 8); }
-    KEYS.forEach((k, i) => { const h = 34 * K, y = top + 30 + i * (h + 6), u = s.an.used.includes(k), act = tool?.k === k || (k === 'signal' && s.tuning), can = !u && left() > 0 && !s.an.ready && !tool && !s.tuning; g.fillStyle = al(ICE, u ? .16 : can ? .08 : .03); g.fillRect(lx, y, lw, h); g.strokeStyle = al(act ? WHT : ICE, act ? 1 : can ? .7 : .3); g.lineWidth = act ? 1.8 : .9; g.strokeRect(lx, y, lw, h); T_(g, TOOL[k][0], lx + 11, y + h * .64, 15.5 * K, WHT, u || can ? 1 : .6, 'left', 600); fit(g, act ? '进行中' : u ? s.an.ev[k] ? d.clue[k][s.an.ev[k]].t : '没有读出结果' : TOOL[k][1], lx + lw - 9, y + h * .64, 14 * K, lw - 86 * K, u ? GOLD : ICE, 1, 'right'); if (can) hot.push([lx, y, lx + lw, y + h, i]); });
-    const y4 = top + 30 + 3 * (34 * K + 6) + 26 * K; head(g, '暴露程度', lx, y4, lw, s.an.exp ? HOT : ICE, s.an.exp ? `展开时查了 ${s.an.exp} 样` : '低'); fit(g, { open: '展开：多一份时间，遇袭伤得最重', guard: '护卫：遇袭时最安全', strike: '突击：少一份时间，伤势居中' }[s.pos], lx, y4 + 27 * K, 14.5 * K, lw, WHT, .95); d.facts.slice(0, 2).forEach((t, i) => { const Y = y4 + (52 + i * 21) * K; if (Y < ty - 14) fit(g, t, lx, Y, 14 * K, lw, WHT, .72); });
-    head(g, '推断', rx, top, rw, ICE, '由您判断'); guesses(g, rx, top + 14, rw, K, ty); const y5 = top + 14 + 3 * 74 * Math.min(K, 1.12) + 18 * K; if (y5 + 50 * K < ty) { head(g, '船员意见', rx, y5, rw); lines(g, d.crew, rx, y5 + 25 * K, rw, 21 * K); }
-  }
-  function guesses(g, x, y, w, K, ty) {
-    const s = S(), d = D(), H = 74 * Math.min(K, 1.12); Object.entries(d.guess).forEach(([id, n], i) => {
-      const Y = y + i * H, ev = KEYS.filter(k => s.an.ev[k]).map(k => ({ t: d.clue[k][s.an.ev[k]].t, v: d.clue[k][s.an.ev[k]].s[i] })).filter(e => e.v).sort((a, b) => a.v - b.v), no = ev.some(e => e.v < 0); g.fillStyle = al(ICE, no ? .03 : .1); g.fillRect(x, Y, w, H - 8); g.fillStyle = al(no ? ICE : GOLD, no ? .3 : 1); g.fillRect(x, Y, 3, H - 8);
-      T_(g, n, x + 13, Y + 20 * Math.min(K, 1.12), 16.5 * K, WHT, no ? .6 : 1, 'left', 600); if (no) { g.font = font(16.5 * K, 600); stroke(g, [[x + 11, Y + 14.5 * Math.min(K, 1.12)], [x + 15 + g.measureText(n).width, Y + 14.5 * Math.min(K, 1.12)]], HOT, 1, 1.6); }
-      if (!ev.length) T_(g, '还没有证据', x + 13, Y + 40 * Math.min(K, 1.12), 14 * K, WHT, .6); ev.slice(0, 2).forEach((e, j) => { const q = Y + (39 + j * 18) * Math.min(K, 1.12); T_(g, e.v < 0 ? '×' : '+', x + 13, q, 15 * K, e.v < 0 ? HOT : ICE, 1, 'left', 600); fit(g, e.t, x + 28 * K, q, 14 * K, w - 32 * K); });
+    const d = D(); if (!d || !s.an) return;
+    // 左栏：还剩几份分析时间，三台仪器，暴露程度
+    const B = budget(), n = spent(), m = Math.max(B, n, 1), cells = (x, y, w, h) => { for (let i = 0; i < m; i++) { g.fillStyle = al(ICE, i < n ? .2 : .95); g.fillRect(x + i * w / m, y, w / m - 6, h); } }; let y = top;
+    head(g, '分析时间', lx, y, lw, ICE, s.an.ready ? '等待下令' : tight ? `还剩 ${left()} 份` : ''); if (tight) { cells(lx, y + 17, lw, 8); y += 36; } else { y = stat(g, '还剩', left(), '份', lx, y + 30 * K, Z.xl, left() ? WHT : ICE); cells(lx + 88, y - 7, lw - 82, 7); y += 28; fit(g, { open: '展开：多一份时间，遇袭伤得最重', guard: '护卫：遇袭时最安全', strike: '突击：少一份时间，伤势居中' }[s.pos], lx, y, Z.s, lw, WHT, .78); y += 15; }
+    const h = Math.min(46 * K, (ty - 14 - 30 * K - y) / 3 - 6); KEYS.forEach((k, i) => {
+      const u = s.an.used.includes(k), act = tool?.k === k || (k === 'signal' && s.tuning), can = !u && left() > 0 && !s.an.ready && !tool && !s.tuning; g.fillStyle = al(ICE, act ? .2 : u ? .13 : can ? .08 : .02); g.fillRect(lx, y, lw, h); g.strokeStyle = al(act ? WHT : ICE, act ? 1 : can ? .7 : u ? 0 : .2); g.lineWidth = act ? 1.8 : .9; g.strokeRect(lx, y, lw, h); if (u) { g.fillStyle = al(WHT, .9); g.fillRect(lx, y, 2.5, h); }
+      T_(g, TOOL[k][0], lx + 13, y + h * .43, Z.m, WHT, u || can || act ? 1 : .5, 'left', 600); fit(g, act ? '进行中' : u ? s.an.ev[k] ? d.clue[k][s.an.ev[k]].t : '没有读出结果' : TOOL[k][1], lx + 13, y + h * .82, u ? 14 * K : Z.s, lw - 24, u || act ? WHT : ICE, u || act ? .95 : can ? .8 : .45); if (can) hot.push([lx, y, lx + lw, y + h, i]); y += h + 6;
     });
+    head(g, '暴露程度', lx, y + 22 * K, lw, s.an.exp ? HOT : ICE, s.an.exp ? `展开时查了 ${s.an.exp} 样` : '低');
+    // 右栏：三种推断，证据只标是哪台仪器给的，原话在左栏
+    y = top; head(g, '推断', rx, y, rw, ICE, KEYS.some(k => s.an.ev[k]) ? '由您判断' : '还没有证据'); y = guesses(g, rx, y + 17, rw, K) + 12 + 14 * K; crew(g, d.crew, rx, y, rw, ty - 14);
+  }
+  // full 是手机竖屏：没有左栏，证据要写原话。返回最下面的纵坐标
+  function guesses(g, x, y, w, K, full) {
+    const s = S(), d = D(), k_ = full ? Math.min(K, 1.12) : K, got = KEYS.filter(k => s.an.ev[k]), H = full ? 74 * k_ : (got.length ? 57 : 38) * K; Object.entries(d.guess).forEach(([id, n], i) => {
+      const Y = y + i * H, ev = got.map(k => ({ k, t: d.clue[k][s.an.ev[k]].t, v: d.clue[k][s.an.ev[k]].s[i] })).filter(e => e.v).sort((a, b) => a.v - b.v), no = ev.some(e => e.v < 0), yes = ev.length && !no, z = 17 * k_, b = Y + (full ? 20 * k_ : 23 * K); g.fillStyle = al(ICE, no ? .03 : yes ? .16 : .08); g.fillRect(x, Y, w, H - 7); g.fillStyle = al(yes ? WHT : ICE, no ? .25 : yes ? 1 : .6); g.fillRect(x, Y, 2.5, H - 7);
+      T_(g, n, x + 13, b, z, WHT, no ? .5 : 1, 'left', 600); if (no) stroke(g, [[x + 10, b - z * .34], [x + 16 + width(g, n, z, 600), b - z * .34]], HOT, .9, 1.5);
+      if (full) { if (!ev.length) T_(g, '还没有证据', x + 13, Y + 40 * k_, 14 * K, WHT, .6); ev.slice(0, 2).forEach((e, j) => { const q = Y + (39 + j * 18) * k_; T_(g, e.v < 0 ? '×' : '+', x + 13, q, 15 * K, e.v < 0 ? HOT : ICE, 1, 'left', 600); fit(g, e.t, x + 28 * K, q, 14 * K, w - 32 * K); }); return; }
+      let X = x + 13; for (const e of ev) { const c = e.v < 0 ? HOT : WHT; { const r = 3.6 * K, x = X + r, y = b + 15.5 * K, d = e.v < 0 ? r * .8 : 0; if (d) { stroke(g, [[x - d, y - d], [x + d, y + d]], c, 1, 2); stroke(g, [[x + d, y - d], [x - d, y + d]], c, 1, 2); } else { stroke(g, [[x - r, y], [x + r, y]], c, 1, 2); stroke(g, [[x, y - r], [x, y + r]], c, 1, 2); } } X += 12 * K; T_(g, TOOL[e.k][0], X, b + 20 * K, Z.s, c, .85); X += width(g, TOOL[e.k][0], Z.s) + 13 * K; }
+    }); return y + 3 * H;
   }
 
   function buoy(g, x, y, s) {
@@ -140,41 +150,47 @@ window.makeVoyage = kit => {
   // 航迹的形状：u 从十天前到今天，返回 [横向 0..1, 纵向偏移 0..1]
   const PATH = { steer: u => [u, .12 * u + .62 * u ** 3], drift: u => [u * .8, .6 * u * u], still: () => [.62, .3], turn: u => u < .8 ? [u, .08 * u] : [.8 + (u - .8) * .25, .064 + (u - .8) * 2.4], arrive: u => u < .2 ? [.02, .85] : u < .9 ? [.02 + (u - .2) / .7 * .74, .85 - .6 * (u - .2) / .7] : [.76, .25] };
   function track(g, a, b, K) {
-    const { tr, u } = tool, L = a + 40, R = b - 70, y0 = 262, P = v => { const [x, y] = PATH[tr.path](v); return [L + (R - L) * x, y0 - 142 * y]; }, pts = []; for (let i = 0; i <= 90; i++) pts.push(P(i / 90));
+    const { tr, u } = tool, L = a + 40, R = b - 70, y0 = 258, P = v => { const [x, y] = PATH[tr.path](v); return [L + (R - L) * x, y0 - 142 * y]; }, pts = []; for (let i = 0; i <= 90; i++) pts.push(P(i / 90));
     stroke(g, [[L, y0], [R, y0]], ICE, .4, 1, [2, 5]); stroke(g, pts, ICE, .28, 1.2, [3, 6]); let run = []; for (let i = 0; i < 40; i++) { if (tool.seen[i]) { run.push(P(i / 39)); } else { if (run.length > 1) stroke(g, run, WHT, .95, 1.9, [8, 5]); run = []; } } if (run.length > 1) stroke(g, run, WHT, .95, 1.9, [8, 5]);
-    const [p, q] = P(0); T_(g, '10 天前', p, q + 22 * K, 14 * K, WHT, .9, tr.path === 'still' ? 'center' : 'left'); tool.found.forEach((v, i) => { const [x, y] = P(v); gleam(g, x, y, 17, GOLD); stroke(g, [[x, y], [x - 14, y + 24]], GOLD, .9, 2.4); g.strokeStyle = al(GOLD, .9); g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 9, 0, TAU); g.stroke(); T_(g, '点火', x, y - 17, 15 * K, GOLD, 1, 'center', 600); });
+    tool.found.forEach((v, i, F) => { const [x, y] = P(v); gleam(g, x, y, 17, GOLD); stroke(g, [[x, y], [x - 14, y + 24]], GOLD, .9, 2.4); g.strokeStyle = al(GOLD, .9); g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 9, 0, TAU); g.stroke(); if (i === F.length - 1) note(g, 'burn', x, y - 17, `点火 ${F.length} 次`, Z.m, GOLD); });
     const [sx, sy] = P(u); S().enc === 'buoy' ? buoy(g, sx, sy - 6, .95) : hulk(g, sx, sy, .9, GOLD); bracket(g, sx, sy - 4, 46, WHT, .9, 1.3, 42);
-    const l = a + 14, r = b - 14, ty = BH - 58, X = l + (r - l) * u; stroke(g, [[l, ty], [r, ty]], ICE, .7, 1); for (let i = 0; i <= 100; i++) stroke(g, [[l + (r - l) * i / 100, ty], [l + (r - l) * i / 100, ty + (i % 10 ? 4 : 9)]], ICE, .5, .7); for (let i = 0; i < 40; i++) if (tool.seen[i]) { g.fillStyle = al(ICE, .35); g.fillRect(l + (r - l) * i / 40, ty - 11, (r - l) / 40 - .6, 11); } tool.found.forEach(v => gleam(g, l + (r - l) * v, ty, 10, GOLD)); stroke(g, [[X, ty - 24], [X, ty + 12]], WHT, 1, 2.6); g.fillStyle = al(WHT, 1); g.fillRect(X - 6, ty - 28, 12, 7); const d = Math.round((1 - u) * 10); T_(g, d ? `${d} 天前` : '今天', clamp(X, l + 30, r - 30), ty - 34, 15 * K, WHT, 1, 'center', 600);
+    // 仪器自己的时间轴，这时不画剧情时间轴。指着哪一天，那一天的字最大
+    const l = a + 14, r = b - 14, ty = BH - 64, X = l + (r - l) * u; stroke(g, [[l, ty], [r, ty]], ICE, .7, 1); for (let i = 0; i <= 100; i++) stroke(g, [[l + (r - l) * i / 100, ty], [l + (r - l) * i / 100, ty + (i % 10 ? 4 : 9)]], ICE, .5, .7); for (let i = 0; i < 40; i++) if (tool.seen[i]) { g.fillStyle = al(ICE, .35); g.fillRect(l + (r - l) * i / 40, ty - 11, (r - l) / 40 - .6, 11); } tool.found.forEach(v => gleam(g, l + (r - l) * v, ty, 10, GOLD)); stroke(g, [[X, ty - 24], [X, ty + 12]], WHT, 1, 2.6); g.fillStyle = al(WHT, 1); g.fillRect(X - 6, ty - 28, 12, 7);
+    const d = Math.round((1 - u) * 10); T_(g, '10 天前', l, ty + 8 + 12 * K, Z.s, ICE, .78); T_(g, '今天', r, ty + 8 + 12 * K, Z.s, ICE, .78, 'right'); T_(g, d ? `${d} 天前` : '今天', clamp(X, l + 40, r - 40), ty - 36, Z.l, WHT, 1, 'center', 600);
   }
   function grav(g, a, b, K) {
-    const m = near() / 100, w = (b - a) * .82, x0 = a + (b - a) * .06, base = BH * .7, peak = (u, q, W) => q.m * Math.exp(-(((u - q.c) / W) ** 2)), W = tool.aim.w;
+    const m = near() / 100, w = (b - a) * .82, x0 = a + (b - a) * .06, base = BH * .655, peak = (u, q, W) => q.m * Math.exp(-(((u - q.c) / W) ** 2)), W = tool.aim.w;
     const sheet = (q, col, a0, lw, noise) => { for (let k = 12; k >= 0; k--) { g.strokeStyle = al(col, a0 * Math.pow(1 - k / 14, 1.4)); g.lineWidth = lw; g.beginPath(); for (let i = 0; i <= 130; i++) { const u = i / 130, z = (peak(u, q, W * (1 + k * .05)) * (1 - k * .05) * 190 + (noise ? Math.sin(u * 47 + k * 1.7 + kit.T * 1.4) * 2.2 : 0)), X = x0 + k * (b - a) * .008 + u * w, Y = base - k * 7 - z; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke(); } };
     sheet(tool.aim, GOLD, .95 * (1 - m * .5), 1.3, 1); sheet(tool.me, WHT, .8, 1.5, 0); const X = x0 + tool.me.c * w; stroke(g, [[X, base + 6], [X, base + 22]], WHT, 1, 2); g.strokeStyle = al(WHT, 1); g.lineWidth = 1.5; g.beginPath(); g.arc(X, base + 24, 5 + tool.me.m * 13, 0, TAU); g.stroke();
-    const bw = Math.min(420, w), cx = (a + b) / 2, by = BH - 52, n = 60, k = Math.round(m * n), lock = m >= .92; for (let i = 0; i < n; i++) { g.fillStyle = al(i < k ? lock ? WHT : GOLD : ICE, i < k ? .95 : .2); g.fillRect(cx - bw / 2 + i * bw / n, by, bw / n * .55, 9); } T_(g, lock ? '锁定中' : '贴合度', cx - bw / 2, by - 9, 15 * K, WHT, .9); T_(g, Math.round(m * 100) + '%', cx + bw / 2, by - 8, 26 * K, lock ? WHT : GOLD, 1, 'right', 600);
+    meter(g, (a + b) / 2, Math.min(420, w), m, '贴合度');
   }
   // 看板中央，每帧重画
   function center(g, a, b, K) {
     const s = S(), nar = View.narrow; if (s.scene === 'enc') {
       const d = D(); if (!d || s.tuning) return; if (tool?.k === 'track') return track(g, a, b, K); if (tool?.k === 'grav') return grav(g, a, b, K);
-      const cx = (a + b) / 2, cy = nar ? 150 : 206; if (nar && s.an) { d.art === 'buoy' ? buoy(g, cx, 96, 1) : hulk(g, cx, 96, 1.1, GOLD); guesses(g, a + 6, 146, b - a - 12, Math.min(K, 1.15), BH); return; }
+      const cx = (a + b) / 2, cy = nar ? 150 : 206; if (nar && s.an) { d.art === 'buoy' ? buoy(g, cx, 96, 1) : hulk(g, cx, 96, 1.1, GOLD); guesses(g, a + 6, 146, b - a - 12, Math.min(K, 1.15), true); return; }
       globe(g, cx - (b - a) * .25, cy - 24, (b - a) * .5, d.art === 'calls' ? .26 : .45);
-      if (d.art === 'buoy') { bracket(g, cx + 70, cy, 96, WHT, .9, 1.4, 92); buoy(g, cx + 70, cy + 8, 2.2); T_(g, d.name, cx + 70, cy + 118, 19 * K, GOLD, 1, 'center', 600); T_(g, d.tag, cx + 70, cy + 118 + 19 * K, 14.5 * K, WHT, .95, 'center'); }
-      else { const w = (b - a) * .3, A = [cx - w, cy + 66], B = [cx + w * .82, cy - 26], O = [cx - 10, cy + 128]; for (const [p, c, n, t, hz] of [[A, ICE, '“青禾”', '6 人，冷却失灵', .9], [B, GOLD, '无名信号', '没有船名', 1.5]]) { stroke(g, [O, p], c, .75, 1.2, [3, 6]); for (let i = 0; i < 3; i++) { const k = (kit.T * .3 * hz + i / 3) % 1; g.strokeStyle = al(c, .7 * (1 - k)); g.lineWidth = 1.1; g.beginPath(); g.ellipse(...p, 40 + k * 70, 18 + k * 34, 0, 0, TAU); g.stroke(); } hulk(g, ...p, c === GOLD ? 1.5 : 1.05, c); T_(g, n, p[0], p[1] - 34 * (c === GOLD ? 1.3 : 1), 18 * K, c, 1, 'center', 600); T_(g, t, p[0], p[1] + 42 * (c === GOLD ? 1.1 : 1), 14 * K, WHT, .95, 'center'); } gem(g, ...O, 7, WHT); T_(g, '望舒号', O[0] + 16, O[1] + 5, 14 * K, WHT, 1, 'left', 600); }
+      if (d.art === 'buoy') {   // 引线标注：名字和它的三条事实写在旁边
+        const X = cx + 10, Y = cy - 4, tx = X + 128, w = b - 12 - tx, zf = Z.s * 1.08; let y = Y - 42; bracket(g, X, Y, 92, WHT, .85, 1.3, 88); buoy(g, X, Y + 8, 2.1); stroke(g, [[X + 48, Y - 6], [tx - 22, y], [tx + w, y]], GOLD, .85, 1); fit(g, d.name, tx, y - 9, Z.l, w, GOLD, 1, 'left', 600); y += 8 + zf; for (const t of d.facts) y = para(g, t, tx, y, zf, w, WHT, .9) + 2;
+      }
+      else { const w = (b - a) * .3, A = [cx - w, cy + 66], B = [cx + w * .82, cy - 26], O = [cx - 10, cy + 128]; for (const [p, c, n, t, hz] of [[A, ICE, '“青禾”', '运输船，6 人，冷却失灵', .9], [B, GOLD, '无名信号', '没有船名，功率更强', 1.5]]) { stroke(g, [O, p], c, .75, 1.2, [3, 6]); for (let i = 0; i < 3; i++) { const k = (kit.T * .3 * hz + i / 3) % 1; g.strokeStyle = al(c, .7 * (1 - k)); g.lineWidth = 1.1; g.beginPath(); g.ellipse(...p, 40 + k * 70, 18 + k * 34, 0, 0, TAU); g.stroke(); } hulk(g, ...p, c === GOLD ? 1.5 : 1.05, c); T_(g, n, p[0], p[1] - 34 * (c === GOLD ? 1.3 : 1), c === GOLD ? Z.l : Z.l * .8, c, 1, 'center', 600); T_(g, t, p[0], p[1] + 32 * (c === GOLD ? 1.1 : 1) + 11 * K, Z.s * 1.08, WHT, .92, 'center'); } gem(g, ...O, 7, WHT); T_(g, '望舒号', O[0] + 16, O[1] + 5, Z.s * 1.08, WHT, .9, 'left', 600); }
       return;
     }
-    const Z = spot('goal'), can = reach(), w = b - a; globe(g, Z[0] - w * .1, Z[1] + 14, Math.min(330, w * .42), .8); g.strokeStyle = al(ICE, .14); g.lineWidth = .7; for (const r of [.2, .4, .6, .8]) { g.beginPath(); g.ellipse(Z[0] - w * .1, Z[1] + 14, r * w, r * w * .42, -.12, 0, TAU); g.stroke(); }
+    const G = spot('goal'), can = reach(), w = b - a; globe(g, G[0] - w * .1, G[1] + 14, Math.min(330, w * .42), .8); g.strokeStyle = al(ICE, .14); g.lineWidth = .7; for (const r of [.2, .4, .6, .8]) { g.beginPath(); g.ellipse(G[0] - w * .1, G[1] + 14, r * w, r * w * .42, -.12, 0, TAU); g.stroke(); }
     const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - (Math.abs(p[0] - q[0]) < 5 ? 0 : 10)], link = (p, q, c, o, lw, dash) => { g.strokeStyle = al(c, o); g.lineWidth = lw; g.setLineDash(dash || []); g.lineDashOffset = -kit.T * 14; g.beginPath(); g.moveTo(...p); g.quadraticCurveTo(...mid(p, q), ...q); g.stroke(); g.setLineDash([]); };
     for (const [p, q] of LINK) { const A = s.node === p ? q : s.node === q ? p : '', live = A && can.includes(A), i = s.seen.indexOf(p), j = s.seen.indexOf(q), past = i >= 0 && j >= 0 && Math.abs(i - j) === 1; if (past) link(spot(p), spot(q), WHT, 1, 2.2); else if (live && !ship) link(spot(p), spot(q), A === pick ? GOLD : WHT, 1, A === pick ? 2.4 : 1.4, [9, 5]); else link(spot(p), spot(q), ICE, .4, 1, [2, 5]); }
     for (const k in NODE) {
-      const [x, y] = spot(k), q = info(k), goalN = k === 'goal', live = can.includes(k), past = s.seen.includes(k), c = goalN ? HOT : live ? k === pick ? GOLD : WHT : ICE, n = goalN ? s.key ? '拾光号' : '微弱信号' : q.n, z = (nar ? 13.5 : 16) * K, up = q.up, y1 = up ? y - 32 : y + 36; gem(g, x, y, live || goalN ? 10 : 7, c); if (goalN) { const p = kit.T * .5 % 1; g.strokeStyle = al(HOT, 1 - p); g.beginPath(); g.arc(x, y, 8 + p * 26, 0, TAU); g.stroke(); }
-      const al_ = x > b - 70 ? 'right' : x < a + 60 ? 'left' : 'center', X = al_ === 'right' ? x + 20 : al_ === 'left' ? x - 14 : x; T_(g, n, X, up ? y1 - 6 : y1, z, c, live || goalN || past ? 1 : .75, al_, 600); const t = goalN ? '每 11 秒重复' : live ? `${cost(s.node, k)} 天　${q.tag}` : past && k !== 'start' ? '已去过' : ''; if (t && !nar) T_(g, t, X, up ? y1 + 10 : y1 + 17, 13 * K, WHT, .9, al_); if (k === pick && live) bracket(g, x, y, 19, GOLD, 1, 1.6);
+      const [x, y] = spot(k), q = info(k), goalN = k === 'goal', live = can.includes(k), past = s.seen.includes(k), c = goalN ? HOT : live ? k === pick ? GOLD : WHT : ICE, n = goalN ? s.key ? '拾光号' : '微弱信号' : q.n, on = k === pick && live, z = nar ? 13.5 * K : on ? Z.m * 1.15 : Z.m, up = q.up, y1 = up ? y - 38 : y + 37; gem(g, x, y, live || goalN ? 10 : 7, c); if (goalN) { const p = kit.T * .5 % 1; g.strokeStyle = al(HOT, 1 - p); g.beginPath(); g.arc(x, y, 8 + p * 26, 0, TAU); g.stroke(); }
+      const al_ = x > b - 70 ? 'right' : x < a + 60 ? 'left' : 'center', X = al_ === 'right' ? x + 20 : al_ === 'left' ? x - 14 : x; const t = live ? s.flow ? '不花天数' : `${cost(s.node, k)} 天` : past && k !== 'start' ? '去过' : '', D = t && !nar ? 17 * K : 0; halo(g, X, up ? y1 + 10 - D : y1, n, z, c, al_, live || goalN ? 600 : 500, live || goalN ? 1 : .62); if (D) T_(g, t, X, up ? y1 + 10 : y1 + D, Z.s * 1.05, live ? WHT : ICE, live ? .9 : .6, al_); if (on) bracket(g, x, y, 19, GOLD, 1, 1.6);
+      { const W = width(g, n, z, 600), x0 = al_ === 'right' ? X - W : al_ === 'left' ? X : X - W / 2; tags[k] = [x0 - 8, (up ? y1 + 10 - D : y1) - z - 4, x0 + W + 8, (up ? y1 + 10 : y1 + D) + 8]; }
     }
     let [x, y] = spot(s.node); if (ship) { const p = spot(ship.a), q = spot(ship.b), m = mid(p, q), k = ship.k * ship.k * (3 - 2 * ship.k); x = (1 - k) ** 2 * p[0] + 2 * k * (1 - k) * m[0] + k * k * q[0]; y = (1 - k) ** 2 * p[1] + 2 * k * (1 - k) * m[1] + k * k * q[1]; } gleam(g, x, y, 20, WHT, 1); for (let i = 0; i < 15; i++) { const r = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2), c = i - r * (r + 1) / 2; g.fillStyle = al(WHT, 1); g.fillRect(x - r * 5 + 8, y + (c - r / 2) * 5, 2, 2); }
   }
 
   /* ---------- 操作 ---------- */
   const inHot = b => hot.find(h => b.x >= h[0] && b.x <= h[2] && b.y >= h[1] && b.y <= h[3]);
-  const nodeAt = b => reach().find(k => { const [x, y] = spot(k); return Math.hypot(b.x - x, (b.y - y - (NODE[k].up ? -14 : 14)) * 1.1) < 46; });
+  // 点中站点的圆点或它的名字都算
+  const nodeAt = b => reach().find(k => { const [x, y] = spot(k), t = tags[k]; return Math.hypot(b.x - x, (b.y - y - (NODE[k].up ? -14 : 14)) * 1.1) < 46 || (t && b.x > t[0] && b.x < t[2] && b.y > t[1] && b.y < t[3]); });
   const scrub = b => { const [a, z] = View.area(); tool.to = clamp((b.x - a - 14) / (z - a - 28), 0, 1); };
   let grab = null;
   return {

@@ -26,7 +26,7 @@ window.Visits.键 = kit => ({
 });
 ```
 
-`kit` 里有画图工具（`put paint halo head para shade bracket gleam`）、对白（`say line`）、命令（`setOrders`）、等待（`until wait`），以及：
+`kit` 里有画图工具（`put paint shade bracket gleam`）、写字工具（`Z T_ head stat para halo note` 等，用法和字号、颜色的规矩见 `docs/INTERFACE.md` 的“看板文字规范”）、对白（`say line`）、命令（`setOrders`）、等待（`until wait`），以及：
 
 - `kit.S.vis`：这次到访的状态。会随存档保存，只放能转成 JSON 的值。
 - `kit.truth(键, 列表)`：抽一个真相，不会和上一次相同。
